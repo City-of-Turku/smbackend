@@ -57,12 +57,13 @@ class Command(BaseCommand):
                         f"ContentType {content_type_name} not found in config, discarding..."
                     )
 
+        cache = {}
         for feature in self.config["features"]:
             if (
                 options["config_file"]
                 or feature["content_type_name"] in options["content_type_names"]
             ):
                 try:
-                    import_wfs_feature(feature, data_file)
+                    import_wfs_feature(feature, data_file, cache)
                 except Exception as e:
                     logger.warning(f"Discarding content_type {feature} : {e}")

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs" xmlns:gml="http://www.opengis.net/gml" xmlns:ogc="http://www.opengis.net/ogc" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:GIS="http://www.tekla.com/schemas/GIS" xmlns="http://www.tekla.com/schemas/GIS">
+ <gml:boundedBy>
+  <gml:Box srsName="http://www.opengis.net/gml/srs/epsg.xml#3877">
+   <gml:coordinates>23452723.978,6699149.498 23465859.639,6714839.803</gml:coordinates>
+  </gml:Box>
+ </gml:boundedBy><gml:featureMember>
+  <GIS:Bussipysakkien_saavutettavuus_kavely>
+    <GIS:Kulkumuoto>Kävely 4,6 km/h</GIS:Kulkumuoto>
+    <GIS:Kohde>Ylioppilaskylä</GIS:Kohde>
+    <GIS:Minuutit>5</GIS:Minuutit>
+    <GIS:Geometry>
+      <gml:Polygon srsName="http://www.opengis.net/gml/srs/epsg.xml#3877">
+        <gml:exterior>
+          <gml:LinearRing>
+            <gml:posList>23461072.141 6705607.244 23461109.534 6705840.731 23461142.986 6705866.223 23461310.521 6705953.016 23461406.993 6705965.136 23461410.563 6705964.540 23461443.997 6705952.484 23461521.487 6705918.121 23461590.806 6705860.222 23461740.211 6705663.976 23461740.118 6705623.863 23461665.494 6705508.655 23461555.990 6705348.021 23461532.096 6705315.849 23461455.161 6705289.812 23461413.893 6705285.237 23461131.370 6705373.165 23461121.559 6705376.836 23461115.211 6705380.136 23461082.752 6705524.450 23461072.141 6705607.244</gml:posList>
+          </gml:LinearRing>
+        </gml:exterior>
+      </gml:Polygon>
+    </GIS:Geometry>
+  </GIS:Bussipysakkien_saavutettavuus_kavely>
+</gml:featureMember>
+ <gml:featureMember>
+  <GIS:Bussipysakkien_saavutettavuus_kavely>
+    <GIS:Kulkumuoto>Kävely 4,6 km/h</GIS:Kulkumuoto>
+    <GIS:Kohde>Ylioppilaskylä</GIS:Kohde>
+    <GIS:Minuutit>10</GIS:Minuutit>
+    <GIS:Geometry>
+      <gml:Polygon srsName="http://www.opengis.net/gml/srs/epsg.xml#3877">
+        <gml:exterior>
+          <gml:LinearRing>
+            <gml:posList>23460792.606 6705831.109 23460821.968 6705986.903 23460879.695 6706074.420 23460888.126 6706075.666 23461232.432 6706126.454 23461264.488 6706140.039 23461496.540 6706148.931 23461716.804 6706151.388 23461735.136 6706136.820 23461760.639 6706087.522 23461784.299 6705957.236 23462055.441 6705683.950 23462060.096 6705645.012 23461994.838 6705487.914 23461752.844 6705030.930 23461730.421 6704997.404 23461713.234 6704990.677 23461710.862 6704990.145 23461525.850 6704971.156 23461345.544 6704996.252 23461329.666 6704998.873 23461061.917 6705070.602 23460797.373 6705366.400 23460793.859 6705387.498 23460780.538 6705534.617 23460790.197 6705796.593 23460792.606 6705831.109</gml:posList>
+          </gml:LinearRing>
+        </gml:exterior>
+      </gml:Polygon>
+    </GIS:Geometry>
+  </GIS:Bussipysakkien_saavutettavuus_kavely>
+</gml:featureMember>
+ <gml:featureMember>
+  <GIS:Bussipysakkien_saavutettavuus_kavely>
+    <GIS:Kulkumuoto>Kävely 4,6 km/h</GIS:Kulkumuoto>
+    <GIS:Kohde>Ylioppilaskylä</GIS:Kohde>
+    <GIS:Minuutit>15</GIS:Minuutit>
+    <GIS:Geometry>
+      <gml:Polygon srsName="http://www.opengis.net/gml/srs/epsg.xml#3877">
+        <gml:exterior>
+          <gml:LinearRing>
+            <gml:posList>23460480.638 6705665.907 23460505.670 6705741.183 23460699.856 6705959.700 23460809.126 6706066.268 23460879.695 6706074.420 23460888.126 6706075.666 23460930.828 6706071.194 23461003.444 6706070.300 23461232.432 6706126.454 23461515.037 6706414.046 23461833.613 6706522.661 23461842.983 6706519.108 23462049.558 6706230.678 23462104.129 6706130.156 23462316.988 6705589.960 23462322.312 6705551.574 23462281.729 6705422.071 23462121.192 6705046.562 23462096.734 6705002.357 23462017.786 6704873.705 23461936.648 6704762.459 23461918.635 6704745.266 23461812.945 6704670.718 23461734.826 6704643.128 23461356.505 6704640.901 23461336.570 6704650.251 23461108.733 6704786.737 23460985.300 6704870.409 23460603.210 6705106.760 23460511.841 6705242.026 23460429.782 6705443.159 23460424.812 6705481.879 23460480.638 6705665.907</gml:posList>
+          </gml:LinearRing>
+        </gml:exterior>
+      </gml:Polygon>
+    </GIS:Geometry>
+  </GIS:Bussipysakkien_saavutettavuus_kavely>
+</gml:featureMember>
+ <gml:featureMember>
+  <GIS:Bussipysakkien_saavutettavuus_kavely>
+    <GIS:Kulkumuoto>Kävely 4,6 km/h</GIS:Kulkumuoto>
+    <GIS:Kohde>Kauppatori</GIS:Kohde>
+    <GIS:Minuutit>5</GIS:Minuutit>
+    <GIS:Geometry>
+      <gml:Polygon srsName="http://www.opengis.net/gml/srs/epsg.xml#3877">
+        <gml:exterior>
+          <gml:LinearRing>
+            <gml:posList>23459441.794 6704755.756 23459464.929 6704806.643 23459582.162 6704890.465 23459810.628 6704841.124 23459991.007 6704782.857 23459996.486 6704780.568 23460002.749 6704734.590 23460000.965 6704662.738 23459996.020 6704623.681 23459972.504 6704482.872 23459928.099 6704354.885 23459810.979 6704247.204 23459685.632 6704266.759 23459592.023 6704283.958 23459572.251 6704287.967 23459397.494 6704324.018 23459391.480 6704362.083 23459391.218 6704373.117 23459403.548 6704550.040 23459441.794 6704755.756</gml:posList>
+          </gml:LinearRing>
+        </gml:exterior>
+      </gml:Polygon>
+    </GIS:Geometry>
+  </GIS:Bussipysakkien_saavutettavuus_kavely>
+</gml:featureMember>
+ <gml:featureMember>
+  <GIS:Bussipysakkien_saavutettavuus_kavely>
+    <GIS:Kulkumuoto>Kävely 4,6 km/h</GIS:Kulkumuoto>
+    <GIS:Kohde>Kauppatori</GIS:Kohde>
+    <GIS:Minuutit>10</GIS:Minuutit>
+    <GIS:Geometry>
+      <gml:Polygon srsName="http://www.opengis.net/gml/srs/epsg.xml#3877">
+        <gml:exterior>
+          <gml:LinearRing>
+            <gml:posList>23459169.319 6704860.996 23459205.138 6704952.856 23459266.619 6705061.031 23459279.183 6705067.352 23459527.151 6705158.955 23459564.207 6705155.644 23459782.581 6705125.803 23459830.954 6705115.683 23460175.745 6705055.606 23460292.322 6704770.406 23460304.121 6704671.774 23460306.880 6704632.187 23460236.378 6704251.427 23460218.857 6704194.791 23460132.718 6704080.743 23460028.322 6703948.958 23460014.391 6703943.763 23460001.135 6703939.786 23459835.619 6703942.173 23459770.365 6703960.502 23459733.897 6703973.276 23459512.317 6704022.989 23459321.192 6703984.903 23459090.352 6704111.075 23459084.565 6704115.375 23459078.442 6704153.330 23459091.612 6704339.825 23459092.416 6704347.616 23459141.179 6704757.126 23459169.319 6704860.996</gml:posList>
+          </gml:LinearRing>
+        </gml:exterior>
+      </gml:Polygon>
+    </GIS:Geometry>
+  </GIS:Bussipysakkien_saavutettavuus_kavely>
+</gml:featureMember>
+ <gml:featureMember>
+  <GIS:Bussipysakkien_saavutettavuus_kavely>
+    <GIS:Kulkumuoto>Kävely 4,6 km/h</GIS:Kulkumuoto>
+    <GIS:Kohde>Kauppatori</GIS:Kohde>
+    <GIS:Minuutit>15</GIS:Minuutit>
+    <GIS:Geometry>
+      <gml:Polygon srsName="http://www.opengis.net/gml/srs/epsg.xml#3877">
+        <gml:exterior>
+          <gml:LinearRing>
+            <gml:posList>23458887.320 6704901.512 23458893.916 6704920.158 23458935.279 6704990.781 23459065.459 6705197.012 23459217.486 6705316.533 23459260.036 6705332.101 23459685.263 6705480.449 23460196.072 6705413.070 23460214.112 6705397.160 23460420.919 6705140.503 23460591.126 6704871.108 23460605.442 6704699.464 23460606.428 6704683.853 23460511.196 6704137.106 23460509.382 6704127.209 23460369.237 6703800.804 23460234.691 6703640.817 23460231.016 6703637.068 23460220.941 6703632.053 23460216.959 6703630.425 23459857.016 6703617.344 23459751.503 6703630.102 23459741.343 6703632.444 23459550.134 6703682.152 23459319.463 6703791.482 23458914.483 6703723.842 23458781.867 6703904.302 23458779.214 6703908.233 23458766.055 6703927.437 23458767.882 6703957.390 23458781.474 6704140.871 23458855.133 6704795.797 23458856.407 6704806.145 23458887.320 6704901.512</gml:posList>
+          </gml:LinearRing>
+        </gml:exterior>
+      </gml:Polygon>
+    </GIS:Geometry>
+  </GIS:Bussipysakkien_saavutettavuus_kavely>
+</gml:featureMember>
+</wfs:FeatureCollection>

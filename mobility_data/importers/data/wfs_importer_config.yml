@@ -590,4 +590,38 @@ features:
         wfs_type: int
       kulkumuoto:
         wfs_field: Kulkumuoto
+    # Locations of the schools and kindergartens, see importers/accessibility_area_sites.py
+    site_locations:
+      source: units
 
+  - content_type_name: BusStopAccessibilityAreaWalking
+    content_type_description: Walking accessibility areas of bus stops
+    wfs_layer: GIS:Bussipysakkien_saavutettavuus_kavely
+    fields:
+      name:
+        fi: Kohde
+    extra_fields:
+      minuutit:
+        wfs_field: Minuutit
+        wfs_type: int
+      kulkumuoto:
+        wfs_field: Kulkumuoto
+    # Locations of the bus stops, see importers/accessibility_area_sites.py
+    site_locations:
+      source: foli_stops
+
+  - content_type_name: BusStopAccessibilityAreaCycling
+    content_type_description: Cycling accessibility areas of bus stops
+    wfs_layer: GIS:Bussipysakkien_saavutettavuus_pyoraily
+    fields:
+      name:
+        fi: Kohde
+    extra_fields:
+      minuutit:
+        wfs_field: Minuutit
+        wfs_type: int
+      kulkumuoto:
+        wfs_field: Kulkumuoto
+    # Locations of the bus stops, see importers/accessibility_area_sites.py
+    site_locations:
+      source: foli_stops
