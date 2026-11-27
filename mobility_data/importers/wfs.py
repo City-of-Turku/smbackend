@@ -8,6 +8,7 @@ from django.contrib.gis.gdal.error import GDALException
 from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Polygon
 from munigeo.models import Municipality
 
+from mobility_data.importers.accessibility_area_sites import add_site_locations
 from mobility_data.importers.utils import (
     delete_mobile_units,
     get_or_create_content_type_from_config,
@@ -171,7 +172,11 @@ def get_data_source(config, max_features):
     return ds
 
 
-def import_wfs_feature(config, data_file=None):
+def import_wfs_feature(config, data_file=None, cache=None):
+    """
+    Import the features of a content type. The cache is shared by the content types
+    imported by the same command, e.g. the Föli stops of the accessibility area sites.
+    """
     if "content_type_name" not in config:
         logger.warning(f"Discarding feature {config}, 'content_type_name' is required.")
         return False
@@ -202,6 +207,8 @@ def import_wfs_feature(config, data_file=None):
                 objects.append(object)
         except Exception as e:
             logger.warning(f"Discarding feature {feature}, cause: {e}")
+    if "site_locations" in config:
+        add_site_locations(objects, config, cache)
     content_type = get_or_create_content_type_from_config(config["content_type_name"])
     num_created, num_deleted = save_to_database(objects, content_type)
     log_imported_message(logger, content_type, num_created, num_deleted)
