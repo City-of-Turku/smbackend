@@ -9,7 +9,9 @@ from mobility_data.importers.accessibility_area_sites import (
     add_site_locations,
     edit_distance,
     get_name_stems,
+    merge_site_configs,
     name_matches,
+    SiteLocationError,
 )
 from mobility_data.importers.foli_stops import FoliStop
 from mobility_data.importers.utils import get_municipality_name
@@ -229,6 +231,81 @@ def test_sites_with_the_same_name():
 
 
 @pytest.mark.django_db
+def test_site_ids_shared_by_content_types():
+    """
+    The cycling areas of two bus stops with the same name both contain the other stop, so alone they would
+    be one site. Grouped with the walking areas in one pass, they get the same site ids as the walking areas.
+    """
+    stops = [
+        foli_stop("Asema", "101", HEPOKULTA),
+        foli_stop("Asema", "201", KASTU),
+    ]
+
+    cycling = [area("Asema", KASTU, 2500, 5), area("Asema", HEPOKULTA, 2500, 5)]
+    with patch(f"{SITES_MODULE}.get_foli_stops", return_value=stops):
+        add_site_locations(cycling, stops_config())
+    assert [obj.extra["site_id"] for obj in cycling] == ["Asema", "Asema"]
+
+    walking = [area("Asema", HEPOKULTA, 300, 5), area("Asema", KASTU, 300, 5)]
+    cycling = [area("Asema", KASTU, 2500, 5), area("Asema", HEPOKULTA, 2500, 5)]
+    configs = [
+        {**stops_config(), "content_type_name": name}
+        for name in (
+            "BusStopAccessibilityAreaWalking",
+            "BusStopAccessibilityAreaCycling",
+        )
+    ]
+    with patch(f"{SITES_MODULE}.get_foli_stops", return_value=stops):
+        add_site_locations(walking + cycling, merge_site_configs(configs))
+    # Hepokulta is west of Kastu, so it is the first one.
+    assert [obj.extra["site_id"] for obj in walking] == ["Asema (1)", "Asema (2)"]
+    assert [obj.extra["site_id"] for obj in cycling] == ["Asema (2)", "Asema (1)"]
+    assert [
+        [location["stop_codes"] for location in obj.extra["site_locations"]]
+        for obj in cycling
+    ] == [[["201"]], [["101"]]]
+
+
+def test_merge_site_configs():
+    walking = {
+        "content_type_name": "Walking",
+        "site_locations": {
+            "source": "foli_stops",
+            "overrides": {"Asema": {"lat": 60.45, "lon": 22.3}},
+        },
+    }
+    cycling = {
+        "content_type_name": "Cycling",
+        "site_locations": {
+            "source": "foli_stops",
+            "overrides": {"Kohmo": {"lat": 60.5, "lon": 22.2}},
+            "shared_with": ["Walking"],
+        },
+    }
+    assert merge_site_configs([walking, cycling]) == {
+        "content_type_name": "Walking, Cycling",
+        "site_locations": {
+            "source": "foli_stops",
+            "overrides": {
+                "Asema": {"lat": 60.45, "lon": 22.3},
+                "Kohmo": {"lat": 60.5, "lon": 22.2},
+            },
+        },
+    }
+    units = {**cycling, "site_locations": {"source": "units"}}
+    with pytest.raises(SiteLocationError, match="same site_locations source"):
+        merge_site_configs([walking, units])
+
+
+def test_unknown_source():
+    objects = [area("Suikkilantie", HEPOKULTA, 300, 5)]
+    config = {**stops_config(), "site_locations": {"source": "foli_stop"}}
+    with pytest.raises(SiteLocationError, match="unknown site_locations source"):
+        add_site_locations(objects, config)
+    assert "site_id" not in objects[0].extra
+
+
+@pytest.mark.django_db
 def test_site_ids_by_municipality(administrative_division_geometry):
     """Sites sharing a name are identified by the municipality, and overrides use the site id."""
     # Cached by point, other tests use the same points without municipalities.
@@ -337,9 +414,15 @@ def test_site_stops():
 
 @pytest.mark.django_db
 def test_site_stops_fetch_fails():
+    cache = {}
     objects = [area("Suikkilantie", HEPOKULTA, 300, 5)]
     with patch(
         f"{SITES_MODULE}.get_foli_stops", side_effect=AssertionError("status code: 500")
-    ):
-        add_site_locations(objects, stops_config())
-    assert objects[0].extra["site_locations"] == []
+    ) as get_stops:
+        with pytest.raises(SiteLocationError, match="status code: 500"):
+            add_site_locations(objects, stops_config(), cache)
+        # The failure is cached, the stops are not fetched again for the other content type.
+        with pytest.raises(SiteLocationError):
+            add_site_locations(objects, stops_config(), cache)
+    get_stops.assert_called_once()
+    assert "site_locations" not in objects[0].extra

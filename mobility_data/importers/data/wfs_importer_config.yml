@@ -609,6 +609,9 @@ features:
     # Locations of the bus stops, see importers/accessibility_area_sites.py
     site_locations:
       source: foli_stops
+      # Imported together with the cycling areas, so that both get the same site ids.
+      shared_with:
+        - BusStopAccessibilityAreaCycling
 
   - content_type_name: BusStopAccessibilityAreaCycling
     content_type_description: Cycling accessibility areas of bus stops
@@ -625,3 +628,6 @@ features:
     # Locations of the bus stops, see importers/accessibility_area_sites.py
     site_locations:
       source: foli_stops
+      # Imported together with the walking areas, so that both get the same site ids.
+      shared_with:
+        - BusStopAccessibilityAreaWalking
