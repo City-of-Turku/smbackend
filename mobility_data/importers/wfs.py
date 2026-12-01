@@ -8,7 +8,10 @@ from django.contrib.gis.gdal.error import GDALException
 from django.contrib.gis.geos import GEOSGeometry, MultiPolygon, Polygon
 from munigeo.models import Municipality
 
-from mobility_data.importers.accessibility_area_sites import add_site_locations
+from mobility_data.importers.accessibility_area_sites import (
+    add_site_locations,
+    merge_site_configs,
+)
 from mobility_data.importers.utils import (
     delete_mobile_units,
     get_or_create_content_type_from_config,
@@ -172,17 +175,17 @@ def get_data_source(config, max_features):
     return ds
 
 
-def import_wfs_feature(config, data_file=None, cache=None):
-    """
-    Import the features of a content type. The cache is shared by the content types
-    imported by the same command, e.g. the Föli stops of the accessibility area sites.
-    """
+def is_valid_config(config):
     if "content_type_name" not in config:
         logger.warning(f"Discarding feature {config}, 'content_type_name' is required.")
         return False
     if "wfs_layer" not in config:
         logger.warning(f"Dicarding feature {config}, no wfs_layer defined.")
         return False
+    return True
+
+
+def read_wfs_objects(config, data_file=None):
     if "max_features" in config:
         max_features = config["max_features"]
     else:
@@ -207,8 +210,45 @@ def import_wfs_feature(config, data_file=None, cache=None):
                 objects.append(object)
         except Exception as e:
             logger.warning(f"Discarding feature {feature}, cause: {e}")
-    if "site_locations" in config:
-        add_site_locations(objects, config, cache)
+    return objects
+
+
+def save_wfs_objects(config, objects):
     content_type = get_or_create_content_type_from_config(config["content_type_name"])
     num_created, num_deleted = save_to_database(objects, content_type)
     log_imported_message(logger, content_type, num_created, num_deleted)
+
+
+def import_wfs_feature(config, data_file=None, cache=None):
+    """
+    Import the features of a content type. The cache is shared by the content types
+    imported by the same command, e.g. the Föli stops of the accessibility area sites.
+    """
+    if not is_valid_config(config):
+        return False
+    objects = read_wfs_objects(config, data_file)
+    if "site_locations" in config:
+        add_site_locations(objects, config, cache)
+    save_wfs_objects(config, objects)
+
+
+def import_wfs_features_with_shared_sites(configs, data_files, cache=None):
+    """
+    Import content types with shared sites ('shared_with' in 'site_locations'), e.g. the walking and cycling
+    areas of bus stops. Their areas are grouped into sites in one pass, so that a site gets the same id in all
+    of them, and they are saved in one transaction. A data file of None reads the content type from the WFS.
+    """
+    if not all(is_valid_config(config) for config in configs):
+        return False
+    objects_by_config = [
+        read_wfs_objects(config, data_file)
+        for config, data_file in zip(configs, data_files)
+    ]
+    add_site_locations(
+        [obj for objects in objects_by_config for obj in objects],
+        merge_site_configs(configs),
+        cache,
+    )
+    with db.transaction.atomic():
+        for config, objects in zip(configs, objects_by_config):
+            save_wfs_objects(config, objects)

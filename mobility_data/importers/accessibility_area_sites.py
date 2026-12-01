@@ -24,6 +24,14 @@ Configured in wfs_importer_config.yml:
     overrides:
       Site id:
         unit_id: 1234  # or lat and lon (WGS84) and an optional name
+    # Optional, other content types with the same sites, e.g. the cycling areas of the walking areas
+    # of bus stops. They are always imported together, and their areas are grouped into sites in one pass,
+    # so that the areas of a site get the same site id in all of the content types.
+    shared_with:
+      - OtherContentTypeName
+
+If the locations can not be added (e.g. the Föli stops can not be fetched or the source is unknown),
+SiteLocationError is raised and the content types are not imported, so that the previous areas are kept.
 """
 
 import logging
@@ -52,6 +60,10 @@ EXCLUDED_UNIT_PREFIXES = ["pyöräpysäköinti", "cykelparkering", "bicycle park
 LANGUAGES = ["fi", "sv", "en"]
 # Shorter words of a site name, e.g. "ja" of "Kärsämäen koulu ja päiväkoti", are not used in name matching.
 MIN_MATCHED_WORD_LENGTH = 3
+
+
+class SiteLocationError(Exception):
+    pass
 
 
 def normalize(name):
@@ -296,17 +308,19 @@ def get_override_locations(site_id, site_name, override):
 
 def fetch_stops(cache):
     """
-    Föli stops, fetched once per cache, so that the walking and cycling areas imported by the same
-    command use the same stops. None if the fetch fails.
+    Föli stops, fetched once per cache, so that the content types imported by the same command
+    use the same stops. Raises SiteLocationError if the fetch fails, the failure is cached too.
     """
     if "foli_stops" not in cache:
         try:
             cache["foli_stops"] = get_foli_stops()
         except Exception as e:
-            logger.warning(
-                f"Could not fetch Föli stops for accessibility area sites: {e}"
-            )
             cache["foli_stops"] = None
+            cache["foli_stops_error"] = e
+    if cache["foli_stops"] is None:
+        raise SiteLocationError(
+            f"Could not fetch Föli stops for accessibility area sites: {cache['foli_stops_error']}"
+        )
     return cache["foli_stops"]
 
 
@@ -373,20 +387,41 @@ def get_site_ids(site_name, clusters):
     return site_ids
 
 
+def merge_site_configs(configs):
+    """
+    Combine the configs of content types with shared sites, so that their areas can be grouped into sites
+    in one pass. The content types must use the same source, the overrides of all of them are used.
+    """
+    sources = {config["site_locations"].get("source") for config in configs}
+    names = ", ".join(config["content_type_name"] for config in configs)
+    if len(sources) != 1:
+        raise SiteLocationError(
+            f"{names}: content types with shared sites must have the same site_locations source."
+        )
+    overrides = {}
+    for config in configs:
+        overrides.update(config["site_locations"].get("overrides") or {})
+    return {
+        "content_type_name": names,
+        "site_locations": {"source": sources.pop(), "overrides": overrides},
+    }
+
+
 def add_site_locations(objects, config, cache=None):
     """
     Add the site ids and locations to the extra field of the accessibility areas (MobilityData objects of
-    the WFS importer). The cache is shared by the content types imported by the same command.
+    the WFS importer). The objects can be of several content types with shared sites, with the config
+    combined by merge_site_configs. The cache is shared by the content types imported by the same command.
+    Raises SiteLocationError if the locations can not be added.
     """
     if cache is None:
         cache = {}
     site_config = config["site_locations"]
     source = site_config.get("source")
     if source not in (SOURCE_UNITS, SOURCE_FOLI_STOPS):
-        logger.warning(
+        raise SiteLocationError(
             f"{config['content_type_name']}: unknown site_locations source '{source}'."
         )
-        return
     overrides = site_config.get("overrides") or {}
 
     stops = fetch_stops(cache) if source == SOURCE_FOLI_STOPS else None
@@ -410,10 +445,8 @@ def add_site_locations(objects, config, cache=None):
             )
             unit = find_site_unit(site_name, unit_id, smallest_area, largest_area)
             locations = [unit_to_location(unit)] if unit else []
-        elif stops is not None:
-            locations = find_site_stops(site_name, smallest_area, stops)
         else:
-            locations = []
+            locations = find_site_stops(site_name, smallest_area, stops)
 
         if not locations:
             not_found.append(site_id)
