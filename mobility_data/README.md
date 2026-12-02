@@ -203,6 +203,15 @@ Imports the outdoor gym devices from the services.unit model. i.e., sets referen
 ./manage.py import_wfs SchoolAndKindergartenAccessibilityArea
 ```
 
+### Bus stop accessibility areas
+Walking and cycling accessibility areas of bus stops.
+```
+./manage.py import_wfs BusStopAccessibilityAreaWalking BusStopAccessibilityAreaCycling
+```
+The two content types have the same sites (`shared_with` in the config), so they are always imported together,
+also if only one of them is given. Their areas are grouped into sites in one pass, so that the walking and
+cycling areas of a bus stop get the same site id, and they are saved only if both could be imported.
+
 ## Deletion
 To delete mobile units for a content type.
 ```
