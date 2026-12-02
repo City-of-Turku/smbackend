@@ -6,7 +6,10 @@ The data is stored as it in JSON format to a JSONField and served as JSON. The a
 * Give a tree letter long identifier, this will be used to identify the data
 to be imported in the Celery task and when requesting data in the API.
 * Add the full name of the source 
-* Add the Url to the JSON data. 
+* Add the Url to the JSON data. The Url can contain the following placeholders that are replaced when fetching the data:
+  * `{start_date}`: date of the next minute, e.g. 2.12.2026
+  * `{start_time}`: time of the next minute (URL-encoded), e.g. 9%3A33
+  * `{end_date}`: date 30 days after the start date, e.g. 1.1.2027
 * Set is_xml to True if the data is in XML format, the data will be converted to JSON.
 * Add the optional headers for the request.
 
