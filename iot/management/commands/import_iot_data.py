@@ -15,24 +15,23 @@ logger = logging.getLogger("iot")
 
 def save_data_to_db(source):
     IoTData.objects.filter(data_source=source).delete()
+    url = source.get_url()
     try:
-        response = requests.get(source.url, headers=source.headers)
+        response = requests.get(url, headers=source.headers)
     except requests.exceptions.ConnectionError:
-        logger.error(f"Could not fetch data from: {source.url}")
+        logger.error(f"Could not fetch data from: {url}")
         return
     if source.is_xml:
         try:
             json_data = xmltodict.parse(response.text)
         except ExpatError as err:
-            logger.error(
-                f"Could not parse XML data from the give url {source.url}. {err}"
-            )
+            logger.error(f"Could not parse XML data from the give url {url}. {err}")
             return
     else:
         try:
             json_data = response.json()
         except json.decoder.JSONDecodeError as err:
-            logger.error(f"Could not decode data to JSON from: {source.url}. {err}")
+            logger.error(f"Could not decode data to JSON from: {url}. {err}")
             return
 
     IoTData.objects.create(data_source=source, data=json_data)
