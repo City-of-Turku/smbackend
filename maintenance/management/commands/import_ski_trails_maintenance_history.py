@@ -138,9 +138,13 @@ def save_maintenance_history(json_data):
             is_created = True
 
         # Map conditioned field to condition
+        # maintained_at None (no maintenance in last 30 days) = UNUSABLE, otherwise
         # conditioned: 0 = UNUSABLE, 1 = USABLE, 2 = USABLE (fair condition), null/None = UNDEFINED
         conditioned = properties.get("conditioned", None)
-        if conditioned is not None:
+        if maintained_at is None:
+            # No maintenance within MAX_DAYS_AGO: the trail is not considered usable
+            unit_maintenance.condition = UnitMaintenance.UNUSABLE
+        elif conditioned is not None:
             if conditioned == 0:
                 unit_maintenance.condition = UnitMaintenance.UNUSABLE
             elif conditioned in [1, 2]:

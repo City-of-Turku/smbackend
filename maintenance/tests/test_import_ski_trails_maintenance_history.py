@@ -31,6 +31,11 @@ def test_sanitize_maintenance_condition_note():
     assert (
         sanitize_maintenance_condition_note("null<attention>null</attention>") is None
     )
+    assert sanitize_maintenance_condition_note("null<attention>3</attention>") is None
+    assert (
+        sanitize_maintenance_condition_note("Hiekkaa ladulla<attention>3</attention>")
+        == "Hiekkaa ladulla"
+    )
     assert sanitize_maintenance_condition_note("Latu ok") == "Latu ok"
     assert sanitize_maintenance_condition_note("annulloida") == "annulloida"
 
@@ -151,3 +156,37 @@ def test_import_ski_trails_maintenance_history(
     assert um_864.target == UnitMaintenance.SKI_TRAIL
     assert um_864.condition == UnitMaintenance.UNUSABLE
     assert um_864.maintained_at is None
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    "days_ago,conditioned,expected",
+    [
+        (30, 2, UnitMaintenance.UNUSABLE),
+        (30, 1, UnitMaintenance.UNUSABLE),
+        (2, 2, UnitMaintenance.USABLE),
+        (2, 0, UnitMaintenance.UNUSABLE),
+        (2, None, UnitMaintenance.UNDEFINED),
+        (2, 5, UnitMaintenance.UNDEFINED),
+    ],
+)
+def test_ski_maintenance_condition_mapping(
+    unit_maintenance_geometries, units, days_ago, conditioned, expected
+):
+    from maintenance.management.commands.import_ski_trails_maintenance_history import (
+        save_maintenance_history,
+    )
+
+    properties = {
+        "date": "2024-08-26 11:56",
+        "location_id": 863,
+        "name": "Oriketo-Räntämäki",
+        "days_ago": days_ago,
+        "conditioned": conditioned,
+    }
+    save_maintenance_history(
+        {"features": [{"type": "Feature", "properties": properties}]}
+    )
+    assert (
+        UnitMaintenance.objects.get(geometries__geometry_id=863).condition == expected
+    )
