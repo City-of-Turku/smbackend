@@ -733,6 +733,10 @@ def _nonempty_str(value):
 
 
 _NULL_WORD_IN_CONDITION_NOTE = re.compile(r"\bnull\b", re.IGNORECASE)
+# The API appends an "<attention>N</attention>" marker to the user-entered note.
+_ATTENTION_TAG_IN_CONDITION_NOTE = re.compile(
+    r"<attention>.*?</attention>", re.IGNORECASE | re.DOTALL
+)
 
 
 def sanitize_maintenance_condition_note(value):
@@ -743,7 +747,7 @@ def sanitize_maintenance_condition_note(value):
     """
     if value is None:
         return None
-    s = str(value).strip()
+    s = _ATTENTION_TAG_IN_CONDITION_NOTE.sub("", str(value)).strip()
     if not s:
         return None
     if s.lower() == "null":

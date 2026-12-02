@@ -31,6 +31,11 @@ def test_sanitize_maintenance_condition_note():
     assert (
         sanitize_maintenance_condition_note("null<attention>null</attention>") is None
     )
+    assert sanitize_maintenance_condition_note("null<attention>3</attention>") is None
+    assert (
+        sanitize_maintenance_condition_note("Hiekkaa ladulla<attention>3</attention>")
+        == "Hiekkaa ladulla"
+    )
     assert sanitize_maintenance_condition_note("Latu ok") == "Latu ok"
     assert sanitize_maintenance_condition_note("annulloida") == "annulloida"
 
