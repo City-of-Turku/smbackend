@@ -5,7 +5,7 @@ from django.conf import settings
 KUNTEC_KEY = settings.KUNTEC_KEY
 # (connect, read) timeout in seconds for requests to external providers.
 # Without it a stalled server blocks the Celery worker process forever.
-REQUEST_TIMEOUT = (10, 120)
+REQUEST_TIMEOUT = (120, 480)
 INFRAROAD = "INFRAROAD"
 YIT = "YIT"
 KUNTEC = "KUNTEC"
