@@ -74,9 +74,7 @@ def test_trigger_import_enqueues_task(authorized_client, task_mocks, target):
     for key, mock in task_mocks.items():
         if key == target:
             mock.apply_async.assert_called_once_with(
-                headers={
-                    "periodic_task_name": f"Triggered sports facilities import: {target}"
-                }
+                periodic_task_name=f"Triggered sports facilities import: {target}"
             )
         else:
             mock.apply_async.assert_not_called()

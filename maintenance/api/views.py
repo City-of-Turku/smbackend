@@ -294,9 +294,10 @@ class TriggerImportView(APIView):
                 {"target": target, "status": "already_queued"},
                 status=status.HTTP_202_ACCEPTED,
             )
-        # django_celery_results shows this header as the "Periodic Task Name"
+        # django_celery_results 2.4 reads the "Periodic Task Name" from the message
+        # properties (not headers), which is where apply_async options end up
         TARGET_IMPORT_TASKS[target].apply_async(
-            headers={"periodic_task_name": f"Triggered sports facilities import: {target}"}
+            periodic_task_name=f"Triggered sports facilities import: {target}"
         )
         return Response(
             {"target": target, "status": "queued"}, status=status.HTTP_202_ACCEPTED

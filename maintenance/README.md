@@ -112,7 +112,7 @@ Responses:
 * `429` throttled (30 requests/minute)
 
 The enqueued task is named "Triggered sports facilities import: <target>" in the
-Celery task result admin (set via the `periodic_task_name` message header).
+Celery task result admin (set via the `periodic_task_name` option of `apply_async`, which django_celery_results reads from the message properties).
 
 Import tasks return a JSON summary of the import (created, updated, deleted and linked
 counts) that is stored as the task result. If the data provider API does not respond
