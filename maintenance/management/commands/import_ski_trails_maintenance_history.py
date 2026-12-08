@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import datetime
 
@@ -11,6 +12,7 @@ from maintenance.models import UnitMaintenance, UnitMaintenanceGeometry
 from .constants import SKI_TRAILS_DATE_FIELD_FORMAT
 from .utils import (
     apply_maintenance_unit_description_json,
+    get_features_or_raise,
     get_json_data,
     get_or_create_sports_facility_unit,
     get_unit_maintenance_description_source,
@@ -36,10 +38,11 @@ def save_maintenance_history(json_data):
     num_geometry_linked = 0
     num_geometry_not_found = 0
 
-    features = json_data.get("features", None)
+    features = get_features_or_raise(json_data)
     if not features:
-        logger.error("No features found in JSON response.")
-        return
+        # Nothing to import; keep existing data rather than deleting it all
+        logger.warning("Empty features list in JSON response, nothing imported.")
+        return _summary(0, 0, 0, 0, 0, 0)
 
     logger.info(f"Processing {len(features)} features from maintenance history API")
 
@@ -205,6 +208,25 @@ def save_maintenance_history(json_data):
         f"Linked {num_geometry_linked} geometries, {num_geometry_not_found} geometries not found."
     )
     logger.info(summary)
+    return _summary(
+        num_created,
+        num_updated,
+        num_deleted,
+        num_skipped_invalid_date,
+        num_geometry_linked,
+        num_geometry_not_found,
+    )
+
+
+def _summary(created, updated, deleted, skipped_invalid_date, linked, not_found):
+    return {
+        "created": created,
+        "updated": updated,
+        "deleted": deleted,
+        "skipped_invalid_date": skipped_invalid_date,
+        "geometries_linked": linked,
+        "geometries_not_found": not_found,
+    }
 
 
 class Command(BaseCommand):
@@ -213,15 +235,15 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         logger.info("Starting ski trails maintenance history import...")
         try:
-            json_data = get_json_data(settings.SKI_TRAILS_MAINTENANCE_HISTORY_URL)
-            if not json_data:
-                logger.error("Failed to fetch JSON data from API")
-                return
+            json_data = get_json_data(
+                settings.SKI_TRAILS_MAINTENANCE_HISTORY_URL, raise_on_error=True
+            )
             logger.info(
                 f"Successfully fetched JSON data. Keys: {list(json_data.keys())}"
             )
-            save_maintenance_history(json_data)
+            summary = save_maintenance_history(json_data)
             logger.info("Ski trails maintenance history import completed.")
+            return json.dumps(summary)
         except Exception as e:
             logger.exception(f"Error during ski trails maintenance history import: {e}")
             raise

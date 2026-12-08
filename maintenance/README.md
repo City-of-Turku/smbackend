@@ -111,6 +111,15 @@ Responses:
 * `403` user lacks the `maintenance.push_maintenance_data` permission
 * `429` throttled (30 requests/minute)
 
+The enqueued task is named "Triggered sports facilities import: <target>" in the
+Celery task result admin (set via the `periodic_task_name` message header).
+
+Import tasks return a JSON summary of the import (created, updated, deleted and linked
+counts) that is stored as the task result. If the data provider API does not respond
+successfully (non-2xx status, network error, invalid JSON) or the response has no
+`features` list, the task fails (and admins are notified). An empty `features` list
+is not an error: nothing is imported and existing data is kept.
+
 To add a new target, add its task to `TARGET_IMPORT_TASKS` in `maintenance/api/views.py`
 and the choice to `TriggerImportSerializer`.
 

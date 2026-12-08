@@ -294,7 +294,10 @@ class TriggerImportView(APIView):
                 {"target": target, "status": "already_queued"},
                 status=status.HTTP_202_ACCEPTED,
             )
-        TARGET_IMPORT_TASKS[target].delay()
+        # django_celery_results shows this header as the "Periodic Task Name"
+        TARGET_IMPORT_TASKS[target].apply_async(
+            headers={"periodic_task_name": f"Triggered sports facilities import: {target}"}
+        )
         return Response(
             {"target": target, "status": "queued"}, status=status.HTTP_202_ACCEPTED
         )

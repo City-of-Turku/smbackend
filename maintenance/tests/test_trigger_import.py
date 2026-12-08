@@ -45,7 +45,7 @@ def test_trigger_import_no_token(api_client, task_mocks):
     response = api_client.post(reverse(URL_NAME), {"target": "SKI_TRAIL"})
     assert response.status_code == 401
     for mock in task_mocks.values():
-        mock.delay.assert_not_called()
+        mock.apply_async.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -62,7 +62,7 @@ def test_trigger_import_without_permission(api_client, task_mocks):
     response = api_client.post(reverse(URL_NAME), {"target": "SKI_TRAIL"})
     assert response.status_code == 403
     for mock in task_mocks.values():
-        mock.delay.assert_not_called()
+        mock.apply_async.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -73,9 +73,13 @@ def test_trigger_import_enqueues_task(authorized_client, task_mocks, target):
     assert response.json() == {"target": target, "status": "queued"}
     for key, mock in task_mocks.items():
         if key == target:
-            mock.delay.assert_called_once_with()
+            mock.apply_async.assert_called_once_with(
+                headers={
+                    "periodic_task_name": f"Triggered sports facilities import: {target}"
+                }
+            )
         else:
-            mock.delay.assert_not_called()
+            mock.apply_async.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -84,7 +88,7 @@ def test_trigger_import_invalid_target(authorized_client, task_mocks, payload):
     response = authorized_client.post(reverse(URL_NAME), payload)
     assert response.status_code == 400
     for mock in task_mocks.values():
-        mock.delay.assert_not_called()
+        mock.apply_async.assert_not_called()
 
 
 @pytest.mark.django_db
@@ -98,7 +102,7 @@ def test_trigger_import_dedupes_repeated_pings(authorized_client, task_mocks, se
     assert first.json()["status"] == "queued"
     assert second.status_code == 202
     assert second.json()["status"] == "already_queued"
-    task_mocks[UnitMaintenance.ICE_TRACK].delay.assert_called_once_with()
+    task_mocks[UnitMaintenance.ICE_TRACK].apply_async.assert_called_once()
     cache.clear()
 
 

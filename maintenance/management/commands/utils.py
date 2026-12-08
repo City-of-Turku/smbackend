@@ -82,17 +82,39 @@ def map_conditioned_to_condition(conditioned):
     }.get(conditioned, UnitMaintenance.UNDEFINED)
 
 
-def get_json_data(url):
+def get_json_data(url, raise_on_error=False):
+    """
+    Fetch JSON from the url. By default failures are logged and an empty dict is
+    returned. With raise_on_error=True a network error, a non-2xx response or
+    an invalid JSON body raises, so that e.g. a Celery task fails visibly.
+    """
     if url.startswith(URLS[INFRAROAD][WORKS].split("=")[0] + "="):
-        response = requests.get(url, headers=URLS[INFRAROAD][TOKEN])
+        headers = URLS[INFRAROAD][TOKEN]
     else:
-        response = requests.get(url)
+        headers = None
+    if raise_on_error:
+        response = requests.get(url, headers=headers, timeout=60)
+        response.raise_for_status()
+        return response.json()
+    response = requests.get(url, headers=headers)
     if response.status_code != 200:
         logger.warning(
             f"Fetching Maintenance Unit {url} status code: {response.status_code} response: {response.content}"
         )
         return {}
     return response.json()
+
+
+def get_features_or_raise(json_data):
+    """
+    Return the features list of a GeoJSON response. A response that is not an
+    object with a list 'features' is treated as an error; an empty list is valid.
+    """
+    if not isinstance(json_data, dict) or not isinstance(
+        json_data.get("features"), list
+    ):
+        raise ValueError("Maintenance history response has no 'features' list")
+    return json_data["features"]
 
 
 def check_linestring_validity(

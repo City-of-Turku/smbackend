@@ -191,3 +191,30 @@ def test_ski_maintenance_condition_mapping(
     assert (
         UnitMaintenance.objects.get(geometries__geometry_id=863).condition == expected
     )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_ski_trails_import_summary_and_errors():
+    from maintenance.management.commands.import_ski_trails_maintenance_history import (
+        save_maintenance_history,
+    )
+
+    summary = save_maintenance_history({"features": []})
+    assert summary["created"] == 0 and summary["deleted"] == 0
+    for invalid in ({}, {"features": None}, []):
+        with pytest.raises(ValueError):
+            save_maintenance_history(invalid)
+
+
+@patch("maintenance.management.commands.utils.requests.get")
+def test_get_json_data_raise_on_error(get_mock):
+    import requests
+
+    from maintenance.management.commands.utils import get_json_data
+
+    response = requests.Response()
+    response.status_code = 403
+    get_mock.return_value = response
+    assert get_json_data("http://example.com") == {}
+    with pytest.raises(requests.HTTPError):
+        get_json_data("http://example.com", raise_on_error=True)
