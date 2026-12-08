@@ -65,6 +65,23 @@ def get_turku_boundary():
     return turku_boundary
 
 
+def map_conditioned_to_condition(conditioned):
+    """
+    Map the 'conditioned' feed value to a UnitMaintenance condition.
+    0/False = UNUSABLE, 1/True = USABLE, 2 = FAIRLY_USABLE, anything else
+    (including null) = UNDEFINED.
+    """
+    if isinstance(conditioned, float) and conditioned.is_integer():
+        conditioned = int(conditioned)
+    if not isinstance(conditioned, int):
+        return UnitMaintenance.UNDEFINED
+    return {
+        0: UnitMaintenance.UNUSABLE,
+        1: UnitMaintenance.USABLE,
+        2: UnitMaintenance.FAIRLY_USABLE,
+    }.get(conditioned, UnitMaintenance.UNDEFINED)
+
+
 def get_json_data(url):
     if url.startswith(URLS[INFRAROAD][WORKS].split("=")[0] + "="):
         response = requests.get(url, headers=URLS[INFRAROAD][TOKEN])

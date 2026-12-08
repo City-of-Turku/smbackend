@@ -47,9 +47,13 @@ def test_import_ice_tracks_maintenance_history(
 
     # id 928: conditioned=true -> USABLE
     # id 929: conditioned=false -> UNUSABLE
-    # id 930: conditioned=false -> UNUSABLE
+    # id 930: conditioned=2 -> FAIRLY_USABLE
     assert (
-        UnitMaintenance.objects.filter(condition=UnitMaintenance.UNUSABLE).count() == 2
+        UnitMaintenance.objects.filter(condition=UnitMaintenance.UNUSABLE).count() == 1
+    )
+    assert (
+        UnitMaintenance.objects.filter(condition=UnitMaintenance.FAIRLY_USABLE).count()
+        == 1
     )
     assert UnitMaintenance.objects.filter(condition=UnitMaintenance.USABLE).count() == 1
 

@@ -456,7 +456,7 @@ def get_ski_trails_maintenance_history_mock_data():
                     "distance": 0,
                     "hours_ago": 720,
                     "days_ago": 30,
-                    "conditioned": 0,
+                    "conditioned": 2,
                 },
                 "geometry": {
                     "coordinates": [22.312831834656, 60.47943016396],
@@ -538,7 +538,7 @@ def get_ice_tracks_maintenance_history_mock_data():
                     "description": "Test non existing unit",
                     "group": "Luistelukentät",
                     "external_id": 424242,
-                    "conditioned": false,
+                    "conditioned": 2,
                     "conditioned_at": null,
                     "conditioned_by": null,
                     "address": "Ruukuntekijänkuja 2",

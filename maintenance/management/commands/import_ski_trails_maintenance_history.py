@@ -15,6 +15,7 @@ from .utils import (
     get_or_create_sports_facility_unit,
     get_unit_maintenance_description_source,
     maintenance_import_property_value,
+    map_conditioned_to_condition,
     merge_ski_trail_unit_description,
 )
 
@@ -137,22 +138,14 @@ def save_maintenance_history(json_data):
             )
             is_created = True
 
-        # Map conditioned field to condition
-        # maintained_at None (no maintenance in last 30 days) = UNUSABLE, otherwise
-        # conditioned: 0 = UNUSABLE, 1 = USABLE, 2 = USABLE (fair condition), null/None = UNDEFINED
-        conditioned = properties.get("conditioned", None)
+        # maintained_at None (no maintenance within MAX_DAYS_AGO) = UNUSABLE, otherwise
+        # conditioned: 0 = UNUSABLE, 1 = USABLE, 2 = FAIRLY_USABLE, null = UNDEFINED
         if maintained_at is None:
-            # No maintenance within MAX_DAYS_AGO: the trail is not considered usable
             unit_maintenance.condition = UnitMaintenance.UNUSABLE
-        elif conditioned is not None:
-            if conditioned == 0:
-                unit_maintenance.condition = UnitMaintenance.UNUSABLE
-            elif conditioned in [1, 2]:
-                unit_maintenance.condition = UnitMaintenance.USABLE
-            else:
-                unit_maintenance.condition = UnitMaintenance.UNDEFINED
         else:
-            unit_maintenance.condition = UnitMaintenance.UNDEFINED
+            unit_maintenance.condition = map_conditioned_to_condition(
+                properties.get("conditioned", None)
+            )
 
         unit_maintenance.maintained_at = maintained_at
         unit_maintenance.last_imported_time = TIMEZONE.localize(

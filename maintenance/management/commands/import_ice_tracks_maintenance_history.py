@@ -15,6 +15,7 @@ from .utils import (
     get_or_create_sports_facility_unit,
     get_unit_maintenance_description_source,
     maintenance_import_property_value,
+    map_conditioned_to_condition,
     merge_ice_track_unit_description,
 )
 
@@ -138,16 +139,10 @@ def save_maintenance_history(json_data):
                 logger.warning(
                     f"Feature {feature}, invalid 'maintained_at' field, reason {exp}."
                 )
-        condition_val = properties.get("conditioned", None)
-
-        if condition_val is None:
-            condition = UnitMaintenance.UNDEFINED
-        elif bool(condition_val):
-            condition = UnitMaintenance.USABLE
-        else:
-            condition = UnitMaintenance.UNUSABLE
-
-        unit_maintenance.condition = condition
+        # conditioned: 0/false = UNUSABLE, 1/true = USABLE, 2 = FAIRLY_USABLE, null = UNDEFINED
+        unit_maintenance.condition = map_conditioned_to_condition(
+            properties.get("conditioned", None)
+        )
         unit_maintenance.maintained_at = maintained_at
         unit_maintenance.last_imported_time = TIMEZONE.localize(
             datetime.now().replace(microsecond=0)

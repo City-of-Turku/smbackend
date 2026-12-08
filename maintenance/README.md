@@ -60,3 +60,69 @@ To import the maintenance history, type:
 ```
 ./manage.py import_ice_tracks_maintenance_history
 ```
+
+### Condition values
+`UnitMaintenance.condition` is mapped from the `conditioned` field of the feed
+(both ski trails and ice tracks):
+
+| `conditioned` | condition |
+|---------------|-----------|
+| `0` / `false` | `UNUSABLE` |
+| `1` / `true`  | `USABLE` |
+| `2`           | `FAIRLY_USABLE` |
+| `null` / other | `UNDEFINED` |
+
+The backend exposes only the enum value; human readable texts are rendered by the frontend.
+
+## Maintenance data feed (Paikannuspalvelu)
+The importers fetch GeoJSON `FeatureCollection`s from
+`SKI_TRAILS_MAINTENANCE_HISTORY_URL` / `ICE_TRACKS_MAINTENANCE_HISTORY_URL`.
+
+Ski trail feature properties: `location_id` (geometry id), `name`
+(`"fi|sv|en"`, the `|` separated multilingual name), `date`, `days_ago`
+(30 = API cap, no known maintenance date), `conditioned` (0/1/2/null),
+`length`, `lights`, `condition_note`.
+
+Ice track feature properties: `id` (geometry id), `name` (`"fi|sv|en"`),
+`description`, `conditioned` (0/1/2/null or boolean), `conditioned_at`
+(`YYYY-MM-DD HH:MM:SS`, Europe/Helsinki), `condition_note`, `address`, `zip`.
+Geometry is a `Point` in WGS84 `[lon, lat]`.
+
+## Notification (ping) endpoint
+Instead of (or in addition to) periodic polling, the data provider can notify
+us when new data is available. The notification triggers the same Celery
+import task that polling uses.
+
+`POST /maintenance/trigger_import/`
+
+Headers: `Authorization: Token <key>`, `Content-Type: application/json`
+
+Suggested request body:
+```json
+{"target": "SKI_TRAIL"}
+```
+`target` is `SKI_TRAIL` or `ICE_TRACK`.
+
+Responses:
+* `202` `{"target": "SKI_TRAIL", "status": "queued"}` import enqueued
+* `202` `{"target": "SKI_TRAIL", "status": "already_queued"}` a ping for the same target was received within the last 30 seconds, no new import enqueued
+* `400` unknown or missing target
+* `401` missing/invalid token
+* `403` user lacks the `maintenance.push_maintenance_data` permission
+* `429` throttled (30 requests/minute)
+
+To add a new target, add its task to `TARGET_IMPORT_TASKS` in `maintenance/api/views.py`
+and the choice to `TriggerImportSerializer`.
+
+### Creating the service user
+1. In Django admin create a user (e.g. `paikannuspalvelu`) with an unusable password and no staff/superuser rights.
+2. Under the user's *User permissions* add `maintenance | unit maintenance | Can trigger sports facility maintenance data imports` (`maintenance.push_maintenance_data`).
+3. In admin under *Auth Token > Tokens* add a token for the user and give the key to the provider.
+
+This endpoint uses DRF `TokenAuthentication` (`rest_framework.authtoken`), not the
+project default `PluralityTokenAuthentication`, and the permission grants nothing else.
+
+### Caching
+The `unit_maintenance` and `unit_maintenance_geometry` list endpoints are cached
+for 15 minutes (`cache_page`). Freshly imported data can therefore take up to
+15 minutes to show up in the API; the cache is not invalidated by the import.

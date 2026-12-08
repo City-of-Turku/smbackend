@@ -154,7 +154,7 @@ def test_import_ski_trails_maintenance_history(
     # --- geometry_id 864: days_ago=30 (API cap) → maintained_at must be None ---
     um_864 = UnitMaintenance.objects.get(geometries__geometry_id=864)
     assert um_864.target == UnitMaintenance.SKI_TRAIL
-    assert um_864.condition == UnitMaintenance.UNUSABLE
+    assert um_864.condition == UnitMaintenance.FAIRLY_USABLE
     assert um_864.maintained_at is None
 
 
@@ -164,7 +164,8 @@ def test_import_ski_trails_maintenance_history(
     [
         (30, 2, UnitMaintenance.UNUSABLE),
         (30, 1, UnitMaintenance.UNUSABLE),
-        (2, 2, UnitMaintenance.USABLE),
+        (2, 2, UnitMaintenance.FAIRLY_USABLE),
+        (2, 1, UnitMaintenance.USABLE),
         (2, 0, UnitMaintenance.UNUSABLE),
         (2, None, UnitMaintenance.UNDEFINED),
         (2, 5, UnitMaintenance.UNDEFINED),
