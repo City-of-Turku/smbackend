@@ -32,6 +32,7 @@ from .constants import (
     INFRAROAD,
     KUNTEC,
     KUNTEC_KEY,
+    REQUEST_TIMEOUT,
     ROUTES,
     TIMESTAMP_FORMATS,
     TOKEN,
@@ -89,14 +90,17 @@ def get_json_data(url, raise_on_error=False):
     an invalid JSON body raises, so that e.g. a Celery task fails visibly.
     """
     if url.startswith(URLS[INFRAROAD][WORKS].split("=")[0] + "="):
-        headers = URLS[INFRAROAD][TOKEN]
+        response = requests.get(
+            url, headers=URLS[INFRAROAD][TOKEN], timeout=REQUEST_TIMEOUT
+        )
     else:
+        response = requests.get(url, timeout=REQUEST_TIMEOUT)
         headers = None
     if raise_on_error:
-        response = requests.get(url, headers=headers, timeout=60)
+        response = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
         return response.json()
-    response = requests.get(url, headers=headers)
+    response = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT)
     if response.status_code != 200:
         logger.warning(
             f"Fetching Maintenance Unit {url} status code: {response.status_code} response: {response.content}"
@@ -579,7 +583,9 @@ def create_maintenance_units(provider):
 
 def get_yit_contract(access_token):
     response = requests.get(
-        URLS[YIT][CONTRACTS], headers={"Authorization": f"Bearer {access_token}"}
+        URLS[YIT][CONTRACTS],
+        headers={"Authorization": f"Bearer {access_token}"},
+        timeout=REQUEST_TIMEOUT,
     )
     assert (
         response.status_code == 200
@@ -591,7 +597,9 @@ def get_yit_contract(access_token):
 
 def get_yit_event_types(access_token):
     response = requests.get(
-        URLS[YIT][EVENTS], headers={"Authorization": f"Bearer {access_token}"}
+        URLS[YIT][EVENTS],
+        headers={"Authorization": f"Bearer {access_token}"},
+        timeout=REQUEST_TIMEOUT,
     )
     assert (
         response.status_code == 200
@@ -641,7 +649,9 @@ def create_kuntec_maintenance_units():
 
 def get_yit_vehicles(access_token):
     response = requests.get(
-        URLS[YIT][VEHICLES], headers={"Authorization": f"Bearer {access_token}"}
+        URLS[YIT][VEHICLES],
+        headers={"Authorization": f"Bearer {access_token}"},
+        timeout=REQUEST_TIMEOUT,
     )
     assert (
         response.status_code == 200
@@ -690,6 +700,7 @@ def get_yit_routes(access_token, contract, history_size):
         URLS[YIT][ROUTES],
         headers={"Authorization": f"Bearer {access_token}"},
         params=params,
+        timeout=REQUEST_TIMEOUT,
     )
     assert (
         response.status_code == 200
@@ -713,7 +724,7 @@ def get_yit_access_token():
         "client_id": settings.YIT_CLIENT_ID,
         "client_secret": settings.YIT_CLIENT_SECRET,
     }
-    response = requests.post(URLS[YIT][TOKEN], data=data)
+    response = requests.post(URLS[YIT][TOKEN], data=data, timeout=REQUEST_TIMEOUT)
     assert (
         response.status_code == 200
     ), "Fetchin oauth2 token from YIT {} failed, status code: {}".format(
