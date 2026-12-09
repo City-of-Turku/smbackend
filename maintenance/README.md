@@ -79,9 +79,9 @@ The importers fetch GeoJSON `FeatureCollection`s from
 `SKI_TRAILS_MAINTENANCE_HISTORY_URL` / `ICE_TRACKS_MAINTENANCE_HISTORY_URL`.
 
 Requests to `paikannuspalvelu.fi` identify the client as required by the provider:
-`User-Agent: smbackend (+<base url>)` and `Referer: <base url>/`, where the base URL is
+`User-Agent: Palvelukartta (<base url>)` and `Referer: <base url>/`, where the base URL is
 `SERVICEMAP_BASE_URL` (falls back to the first non-local host in `ALLOWED_HOSTS`;
-without either, only `User-Agent: smbackend` is sent).
+without either, only `User-Agent: Palvelukartta` is sent).
 
 Ski trail feature properties: `location_id` (geometry id), `name`
 (`"fi|sv|en"`, the `|` separated multilingual name), `date`, `days_ago`

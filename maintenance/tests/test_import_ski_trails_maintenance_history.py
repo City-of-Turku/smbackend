@@ -232,7 +232,7 @@ def test_get_json_data_sends_paikannuspalvelu_headers(get_mock, settings):
     get_json_data("https://example.com/other")
     assert get_mock.call_count == 2
     assert get_mock.call_args_list[0].kwargs["headers"] == {
-        "User-Agent": "smbackend (+https://example.turku.fi)",
+        "User-Agent": "Palvelukartta (https://example.turku.fi)",
         "Referer": "https://example.turku.fi/",
     }
     assert get_mock.call_args_list[1].kwargs["headers"] is None

@@ -96,8 +96,8 @@ def get_paikannuspalvelu_headers():
     """
     base_url = settings.SERVICEMAP_BASE_URL
     if not base_url:
-        return {"User-Agent": "smbackend"}
-    return {"User-Agent": f"smbackend (+{base_url})", "Referer": f"{base_url}/"}
+        return {"User-Agent": "Palvelukartta"}
+    return {"User-Agent": f"Palvelukartta ({base_url})", "Referer": f"{base_url}/"}
 
 
 def get_json_data(url, raise_on_error=False):
