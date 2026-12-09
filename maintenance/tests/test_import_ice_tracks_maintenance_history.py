@@ -40,16 +40,21 @@ def test_import_ice_tracks_maintenance_history(
 
     json_data = get_ice_tracks_maintenance_history_mock_data()
     get_json_data_mock.return_value = json_data
-    save_maintenance_history(get_json_data_mock.return_value)
+    summary = save_maintenance_history(get_json_data_mock.return_value)
+    assert set(summary) == {"created", "updated", "deleted", "geometries_linked"}
     assert len(json_data["features"]) == 3
     # New logic creates one UnitMaintenance per geometry_id (id field)
     assert UnitMaintenance.objects.count() == 3
 
     # id 928: conditioned=true -> USABLE
     # id 929: conditioned=false -> UNUSABLE
-    # id 930: conditioned=false -> UNUSABLE
+    # id 930: conditioned=2 -> FAIRLY_USABLE
     assert (
-        UnitMaintenance.objects.filter(condition=UnitMaintenance.UNUSABLE).count() == 2
+        UnitMaintenance.objects.filter(condition=UnitMaintenance.UNUSABLE).count() == 1
+    )
+    assert (
+        UnitMaintenance.objects.filter(condition=UnitMaintenance.FAIRLY_USABLE).count()
+        == 1
     )
     assert UnitMaintenance.objects.filter(condition=UnitMaintenance.USABLE).count() == 1
 
@@ -92,7 +97,8 @@ def test_import_ice_tracks_maintenance_history(
     assert um2.maintained_at is None
 
     # Test that no duplicates are created and imported instances are preserved
-    save_maintenance_history(get_json_data_mock.return_value)
+    summary = save_maintenance_history(get_json_data_mock.return_value)
+    assert set(summary) == {"created", "updated", "deleted", "geometries_linked"}
     assert len(json_data["features"]) == 3
     assert UnitMaintenance.objects.count() == 3
     um1_after = UnitMaintenance.objects.filter(condition=UnitMaintenance.USABLE).first()

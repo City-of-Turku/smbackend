@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import datetime
 
@@ -11,10 +12,12 @@ from maintenance.models import DEFAULT_SRID, UnitMaintenance, UnitMaintenanceGeo
 from .constants import ICE_TRACKS_DATE_FIELD_FORMAT
 from .utils import (
     apply_maintenance_unit_description_json,
+    get_features_or_raise,
     get_json_data,
     get_or_create_sports_facility_unit,
     get_unit_maintenance_description_source,
     maintenance_import_property_value,
+    map_conditioned_to_condition,
     merge_ice_track_unit_description,
 )
 
@@ -32,10 +35,11 @@ def save_maintenance_history(json_data):
     num_created = 0
     num_updated = 0
     num_geometry_linked = 0
-    features = json_data.get("features", None)
+    features = get_features_or_raise(json_data)
     if not features:
-        logger.error("No features found in JSON response.")
-        return
+        # Nothing to import; keep existing data rather than deleting it all
+        logger.warning("Empty features list in JSON response, nothing imported.")
+        return _summary(0, 0, 0, 0)
 
     logger.info(
         f"Processing {len(features)} features from ice tracks maintenance history API"
@@ -138,16 +142,10 @@ def save_maintenance_history(json_data):
                 logger.warning(
                     f"Feature {feature}, invalid 'maintained_at' field, reason {exp}."
                 )
-        condition_val = properties.get("conditioned", None)
-
-        if condition_val is None:
-            condition = UnitMaintenance.UNDEFINED
-        elif bool(condition_val):
-            condition = UnitMaintenance.USABLE
-        else:
-            condition = UnitMaintenance.UNUSABLE
-
-        unit_maintenance.condition = condition
+        # conditioned: 0/false = UNUSABLE, 1/true = USABLE, 2 = FAIRLY_USABLE, null = UNDEFINED
+        unit_maintenance.condition = map_conditioned_to_condition(
+            properties.get("conditioned", None)
+        )
         unit_maintenance.maintained_at = maintained_at
         unit_maintenance.last_imported_time = TIMEZONE.localize(
             datetime.now().replace(microsecond=0)
@@ -210,6 +208,16 @@ def save_maintenance_history(json_data):
         f"Linked {num_geometry_linked} geometries."
     )
     logger.info(summary)
+    return _summary(num_created, num_updated, num_deleted, num_geometry_linked)
+
+
+def _summary(created, updated, deleted, linked):
+    return {
+        "created": created,
+        "updated": updated,
+        "deleted": deleted,
+        "geometries_linked": linked,
+    }
 
 
 class Command(BaseCommand):
@@ -224,5 +232,7 @@ class Command(BaseCommand):
         if options.get("delete", False):
             UnitMaintenance.objects.filter(target=UnitMaintenance.ICE_TRACK).delete()
 
-        json_data = get_json_data(settings.ICE_TRACKS_MAINTENANCE_HISTORY_URL)
-        save_maintenance_history(json_data)
+        json_data = get_json_data(
+            settings.ICE_TRACKS_MAINTENANCE_HISTORY_URL, raise_on_error=True
+        )
+        return json.dumps(save_maintenance_history(json_data))

@@ -3,6 +3,7 @@ import logging
 import re
 import zoneinfo
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 import numpy as np
 import polyline
@@ -66,19 +67,72 @@ def get_turku_boundary():
     return turku_boundary
 
 
-def get_json_data(url):
+def map_conditioned_to_condition(conditioned):
+    """
+    Map the 'conditioned' feed value to a UnitMaintenance condition.
+    0/False = UNUSABLE, 1/True = USABLE, 2 = FAIRLY_USABLE, anything else
+    (including null) = UNDEFINED.
+    """
+    if isinstance(conditioned, float) and conditioned.is_integer():
+        conditioned = int(conditioned)
+    if not isinstance(conditioned, int):
+        return UnitMaintenance.UNDEFINED
+    return {
+        0: UnitMaintenance.UNUSABLE,
+        1: UnitMaintenance.USABLE,
+        2: UnitMaintenance.FAIRLY_USABLE,
+    }.get(conditioned, UnitMaintenance.UNDEFINED)
+
+
+def is_paikannuspalvelu_url(url):
+    host = urlparse(url).hostname or ""
+    return host == "paikannuspalvelu.fi" or host.endswith(".paikannuspalvelu.fi")
+
+
+def get_paikannuspalvelu_headers():
+    """
+    Paikannuspalvelu requires the client to identify itself with a User-Agent
+    "<app> (<contact>)" and a Referer. Both are derived from SERVICEMAP_BASE_URL.
+    """
+    base_url = settings.SERVICEMAP_BASE_URL
+    if not base_url:
+        return {"User-Agent": "Palvelukartta"}
+    return {"User-Agent": f"Palvelukartta ({base_url})", "Referer": f"{base_url}/"}
+
+
+def get_json_data(url, raise_on_error=False):
+    """
+    Fetch JSON from the url. By default failures are logged and an empty dict is
+    returned. With raise_on_error=True a network error, a non-2xx response or
+    an invalid JSON body raises, so that e.g. a Celery task fails visibly.
+    """
+    headers = {}
     if url.startswith(URLS[INFRAROAD][WORKS].split("=")[0] + "="):
-        response = requests.get(
-            url, headers=URLS[INFRAROAD][TOKEN], timeout=REQUEST_TIMEOUT
-        )
-    else:
-        response = requests.get(url, timeout=REQUEST_TIMEOUT)
+        headers.update(URLS[INFRAROAD][TOKEN])
+    if is_paikannuspalvelu_url(url):
+        headers.update(get_paikannuspalvelu_headers())
+    response = requests.get(url, headers=headers or None, timeout=REQUEST_TIMEOUT)
+    if raise_on_error:
+        response.raise_for_status()
+        return response.json()
     if response.status_code != 200:
         logger.warning(
             f"Fetching Maintenance Unit {url} status code: {response.status_code} response: {response.content}"
         )
         return {}
     return response.json()
+
+
+def get_features_or_raise(json_data):
+    """
+    Return the features list of a GeoJSON response. A response that is not an
+    object with a list 'features' is treated as an error; an empty list is valid.
+    """
+    if not isinstance(json_data, dict) or not isinstance(
+        json_data.get("features"), list
+    ):
+        raise ValueError("Maintenance history response has no 'features' list")
+    return json_data["features"]
 
 
 def check_linestring_validity(
@@ -699,7 +753,15 @@ def is_nested_coordinates(coordinates):
 
 
 def get_data_layer(url):
-    ds = DataSource(url)
+    if is_paikannuspalvelu_url(url):
+        # GDAL cannot send the required identifying headers, so fetch the data here
+        response = requests.get(
+            url, headers=get_paikannuspalvelu_headers(), timeout=REQUEST_TIMEOUT
+        )
+        response.raise_for_status()
+        ds = DataSource(response.text)
+    else:
+        ds = DataSource(url)
     assert len(ds) == 1
     return ds[0]
 
@@ -743,6 +805,10 @@ def _nonempty_str(value):
 
 
 _NULL_WORD_IN_CONDITION_NOTE = re.compile(r"\bnull\b", re.IGNORECASE)
+# The API appends an "<attention>N</attention>" marker to the user-entered note.
+_ATTENTION_TAG_IN_CONDITION_NOTE = re.compile(
+    r"<attention>.*?</attention>", re.IGNORECASE | re.DOTALL
+)
 
 
 def sanitize_maintenance_condition_note(value):
@@ -753,7 +819,7 @@ def sanitize_maintenance_condition_note(value):
     """
     if value is None:
         return None
-    s = str(value).strip()
+    s = _ATTENTION_TAG_IN_CONDITION_NOTE.sub("", str(value)).strip()
     if not s:
         return None
     if s.lower() == "null":

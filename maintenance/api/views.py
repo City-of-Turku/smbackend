@@ -1,20 +1,27 @@
 from datetime import datetime
 
 import django_filters
+from django.core.cache import cache
 from django.utils.decorators import method_decorator
 from django.utils.timezone import make_aware
 from django.views.decorators.cache import cache_page
 from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import extend_schema, extend_schema_view, OpenApiParameter
-from rest_framework import mixins, viewsets
+from rest_framework import mixins, status, viewsets
+from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import ParseError
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
+from rest_framework.views import APIView
 
+from maintenance.api.permissions import CanPushMaintenanceData
 from maintenance.api.serializers import (
     ActiveEventSerializer,
     GeometryHistorySerializer,
     MaintenanceUnitSerializer,
     MaintenanceWorkSerializer,
+    TriggerImportSerializer,
     UnitMaintenanceGeometrySerializer,
     UnitMaintenanceSerializer,
 )
@@ -30,6 +37,18 @@ from maintenance.models import (
     UnitMaintenance,
     UnitMaintenanceGeometry,
 )
+from maintenance.tasks import (
+    import_ice_tracks_maintenance_history,
+    import_ski_trails_maintenance_history,
+)
+
+# To support a new target, add its Celery task here.
+TARGET_IMPORT_TASKS = {
+    UnitMaintenance.SKI_TRAIL: import_ski_trails_maintenance_history,
+    UnitMaintenance.ICE_TRACK: import_ice_tracks_maintenance_history,
+}
+# Pings for the same target within this window are collapsed into one import.
+TRIGGER_IMPORT_DEDUPE_SECONDS = 30
 
 EXAMPLE_TIME_FORMAT = "YYYY-MM-DD HH:MM:SS"
 EXAMPLE_TIME = "2022-09-18 10:00:00"
@@ -245,3 +264,41 @@ class GeometryHitoryViewSet(viewsets.ReadOnlyModelViewSet):
         page = self.paginate_queryset(queryset)
         serializer = self.serializer_class(page, many=True)
         return self.get_paginated_response(serializer.data)
+
+
+class MaintenanceImportThrottle(UserRateThrottle):
+    scope = "maintenance_import"
+    rate = "30/min"
+
+
+@extend_schema(
+    request=TriggerImportSerializer,
+    description="Webhook for the data provider to notify that new maintenance data "
+    "is available. Enqueues the import of the given target. Requires 'Authorization: "
+    "Token <key>' of a user with the 'maintenance.push_maintenance_data' permission.",
+    responses={202: None},
+)
+class TriggerImportView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [CanPushMaintenanceData]
+    throttle_classes = [MaintenanceImportThrottle]
+
+    def post(self, request):
+        serializer = TriggerImportSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        target = serializer.validated_data["target"]
+
+        lock_key = f"maintenance_trigger_import_{target}"
+        if not cache.add(lock_key, 1, TRIGGER_IMPORT_DEDUPE_SECONDS):
+            return Response(
+                {"target": target, "status": "already_queued"},
+                status=status.HTTP_202_ACCEPTED,
+            )
+        # django_celery_results 2.4 reads the "Periodic Task Name" from the message
+        # properties (not headers), which is where apply_async options end up
+        TARGET_IMPORT_TASKS[target].apply_async(
+            periodic_task_name=f"Triggered sports facilities import: {target}"
+        )
+        return Response(
+            {"target": target, "status": "queued"}, status=status.HTTP_202_ACCEPTED
+        )

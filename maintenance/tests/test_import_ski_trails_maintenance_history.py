@@ -31,6 +31,11 @@ def test_sanitize_maintenance_condition_note():
     assert (
         sanitize_maintenance_condition_note("null<attention>null</attention>") is None
     )
+    assert sanitize_maintenance_condition_note("null<attention>3</attention>") is None
+    assert (
+        sanitize_maintenance_condition_note("Hiekkaa ladulla<attention>3</attention>")
+        == "Hiekkaa ladulla"
+    )
     assert sanitize_maintenance_condition_note("Latu ok") == "Latu ok"
     assert sanitize_maintenance_condition_note("annulloida") == "annulloida"
 
@@ -149,5 +154,85 @@ def test_import_ski_trails_maintenance_history(
     # --- geometry_id 864: days_ago=30 (API cap) → maintained_at must be None ---
     um_864 = UnitMaintenance.objects.get(geometries__geometry_id=864)
     assert um_864.target == UnitMaintenance.SKI_TRAIL
+    # Mock data has 'conditioned': 2, but no recent maintenance overrides it
     assert um_864.condition == UnitMaintenance.UNUSABLE
     assert um_864.maintained_at is None
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    "days_ago,conditioned,expected",
+    [
+        (30, 2, UnitMaintenance.UNUSABLE),
+        (30, 1, UnitMaintenance.UNUSABLE),
+        (2, 2, UnitMaintenance.FAIRLY_USABLE),
+        (2, 1, UnitMaintenance.USABLE),
+        (2, 0, UnitMaintenance.UNUSABLE),
+        (2, None, UnitMaintenance.UNDEFINED),
+        (2, 5, UnitMaintenance.UNDEFINED),
+    ],
+)
+def test_ski_maintenance_condition_mapping(
+    unit_maintenance_geometries, units, days_ago, conditioned, expected
+):
+    from maintenance.management.commands.import_ski_trails_maintenance_history import (
+        save_maintenance_history,
+    )
+
+    properties = {
+        "date": "2024-08-26 11:56",
+        "location_id": 863,
+        "name": "Oriketo-Räntämäki",
+        "days_ago": days_ago,
+        "conditioned": conditioned,
+    }
+    save_maintenance_history(
+        {"features": [{"type": "Feature", "properties": properties}]}
+    )
+    assert (
+        UnitMaintenance.objects.get(geometries__geometry_id=863).condition == expected
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_ski_trails_import_summary_and_errors():
+    from maintenance.management.commands.import_ski_trails_maintenance_history import (
+        save_maintenance_history,
+    )
+
+    summary = save_maintenance_history({"features": []})
+    assert summary["created"] == 0 and summary["deleted"] == 0
+    for invalid in ({}, {"features": None}, []):
+        with pytest.raises(ValueError):
+            save_maintenance_history(invalid)
+
+
+@patch("maintenance.management.commands.utils.requests.get")
+def test_get_json_data_raise_on_error(get_mock):
+    import requests
+
+    from maintenance.management.commands.utils import get_json_data
+
+    response = requests.Response()
+    response.status_code = 403
+    get_mock.return_value = response
+    assert get_json_data("http://example.com") == {}
+    with pytest.raises(requests.HTTPError):
+        get_json_data("http://example.com", raise_on_error=True)
+
+
+@patch("maintenance.management.commands.utils.requests.get")
+def test_get_json_data_sends_paikannuspalvelu_headers(get_mock, settings):
+    from maintenance.management.commands.utils import get_json_data
+
+    settings.SERVICEMAP_BASE_URL = "https://example.turku.fi"
+    get_mock.return_value.status_code = 200
+    get_mock.return_value.json.return_value = {"features": []}
+    get_json_data("https://api.paikannuspalvelu.fi/v1/public/track/")
+    get_json_data("https://example.com/other")
+    assert get_mock.call_count == 2
+    assert get_mock.call_args_list[0].kwargs["headers"] == {
+        "User-Agent": "Palvelukartta (https://example.turku.fi)",
+        "Referer": "https://example.turku.fi/",
+    }
+    assert get_mock.call_args_list[1].kwargs["headers"] is None

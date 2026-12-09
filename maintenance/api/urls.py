@@ -26,5 +26,6 @@ router.register(
     basename="unit_maintenance_geometry",
 )
 urlpatterns = [
+    path("trigger_import/", views.TriggerImportView.as_view(), name="trigger_import"),
     path("", include(router.urls), name="maintenance"),
 ]

@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import datetime
 
@@ -11,10 +12,12 @@ from maintenance.models import UnitMaintenance, UnitMaintenanceGeometry
 from .constants import SKI_TRAILS_DATE_FIELD_FORMAT
 from .utils import (
     apply_maintenance_unit_description_json,
+    get_features_or_raise,
     get_json_data,
     get_or_create_sports_facility_unit,
     get_unit_maintenance_description_source,
     maintenance_import_property_value,
+    map_conditioned_to_condition,
     merge_ski_trail_unit_description,
 )
 
@@ -35,10 +38,11 @@ def save_maintenance_history(json_data):
     num_geometry_linked = 0
     num_geometry_not_found = 0
 
-    features = json_data.get("features", None)
+    features = get_features_or_raise(json_data)
     if not features:
-        logger.error("No features found in JSON response.")
-        return
+        # Nothing to import; keep existing data rather than deleting it all
+        logger.warning("Empty features list in JSON response, nothing imported.")
+        return _summary(0, 0, 0, 0, 0, 0)
 
     logger.info(f"Processing {len(features)} features from maintenance history API")
 
@@ -137,18 +141,14 @@ def save_maintenance_history(json_data):
             )
             is_created = True
 
-        # Map conditioned field to condition
-        # conditioned: 0 = UNUSABLE, 1 = USABLE, 2 = USABLE (fair condition), null/None = UNDEFINED
-        conditioned = properties.get("conditioned", None)
-        if conditioned is not None:
-            if conditioned == 0:
-                unit_maintenance.condition = UnitMaintenance.UNUSABLE
-            elif conditioned in [1, 2]:
-                unit_maintenance.condition = UnitMaintenance.USABLE
-            else:
-                unit_maintenance.condition = UnitMaintenance.UNDEFINED
+        # maintained_at None (no maintenance within MAX_DAYS_AGO) = UNUSABLE, otherwise
+        # conditioned: 0 = UNUSABLE, 1 = USABLE, 2 = FAIRLY_USABLE, null = UNDEFINED
+        if maintained_at is None:
+            unit_maintenance.condition = UnitMaintenance.UNUSABLE
         else:
-            unit_maintenance.condition = UnitMaintenance.UNDEFINED
+            unit_maintenance.condition = map_conditioned_to_condition(
+                properties.get("conditioned", None)
+            )
 
         unit_maintenance.maintained_at = maintained_at
         unit_maintenance.last_imported_time = TIMEZONE.localize(
@@ -208,6 +208,25 @@ def save_maintenance_history(json_data):
         f"Linked {num_geometry_linked} geometries, {num_geometry_not_found} geometries not found."
     )
     logger.info(summary)
+    return _summary(
+        num_created,
+        num_updated,
+        num_deleted,
+        num_skipped_invalid_date,
+        num_geometry_linked,
+        num_geometry_not_found,
+    )
+
+
+def _summary(created, updated, deleted, skipped_invalid_date, linked, not_found):
+    return {
+        "created": created,
+        "updated": updated,
+        "deleted": deleted,
+        "skipped_invalid_date": skipped_invalid_date,
+        "geometries_linked": linked,
+        "geometries_not_found": not_found,
+    }
 
 
 class Command(BaseCommand):
@@ -216,15 +235,15 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         logger.info("Starting ski trails maintenance history import...")
         try:
-            json_data = get_json_data(settings.SKI_TRAILS_MAINTENANCE_HISTORY_URL)
-            if not json_data:
-                logger.error("Failed to fetch JSON data from API")
-                return
+            json_data = get_json_data(
+                settings.SKI_TRAILS_MAINTENANCE_HISTORY_URL, raise_on_error=True
+            )
             logger.info(
                 f"Successfully fetched JSON data. Keys: {list(json_data.keys())}"
             )
-            save_maintenance_history(json_data)
+            summary = save_maintenance_history(json_data)
             logger.info("Ski trails maintenance history import completed.")
+            return json.dumps(summary)
         except Exception as e:
             logger.exception(f"Error during ski trails maintenance history import: {e}")
             raise

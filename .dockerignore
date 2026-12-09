@@ -8,3 +8,4 @@ secrets.*
 .idea
 **/*.mo
 postgres-data
+.git
