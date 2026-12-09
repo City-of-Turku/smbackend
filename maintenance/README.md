@@ -80,8 +80,10 @@ The importers fetch GeoJSON `FeatureCollection`s from
 
 Requests to `paikannuspalvelu.fi` identify the client as required by the provider:
 `User-Agent: Palvelukartta (<base url>)` and `Referer: <base url>/`, where the base URL is
-`SERVICEMAP_BASE_URL` (falls back to the first non-local host in `ALLOWED_HOSTS`;
-without either, only `User-Agent: Palvelukartta` is sent).
+`SERVICEMAP_BASE_URL` (falls back to the first non-local host in `ALLOWED_HOSTS`, then to
+`https://localpalvelukartta-api.turku.fi`). Values: local
+`https://localpalvelukartta-api.turku.fi`, test `https://testipalvelukartta-api.turku.fi`,
+prod `https://palvelukartta-api.turku.fi`.
 
 Ski trail feature properties: `location_id` (geometry id), `name`
 (`"fi|sv|en"`, the `|` separated multilingual name), `date`, `days_ago`

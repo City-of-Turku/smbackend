@@ -125,10 +125,14 @@ ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 
 
+LOCAL_BASE_URL = "https://localpalvelukartta-api.turku.fi"
+
+
 def _get_base_url():
     """
     Public base URL of this environment, e.g. https://api.turku.fi. Used to
-    identify us to external APIs. Falls back to the first real host in ALLOWED_HOSTS.
+    identify us to external APIs. Falls back to the first real host in ALLOWED_HOSTS,
+    and to the local development URL if there is none.
     """
     base_url = env("SERVICEMAP_BASE_URL").strip().rstrip("/")
     if base_url:
@@ -137,7 +141,7 @@ def _get_base_url():
         if host and host != "*" and not host.startswith(".") and host != "localhost":
             if not host.replace(".", "").isdigit():
                 return f"https://{host}"
-    return ""
+    return LOCAL_BASE_URL
 
 
 SERVICEMAP_BASE_URL = _get_base_url()
