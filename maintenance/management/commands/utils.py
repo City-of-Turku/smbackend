@@ -3,6 +3,7 @@ import logging
 import re
 import zoneinfo
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 import numpy as np
 import polyline
@@ -83,24 +84,37 @@ def map_conditioned_to_condition(conditioned):
     }.get(conditioned, UnitMaintenance.UNDEFINED)
 
 
+def is_paikannuspalvelu_url(url):
+    host = urlparse(url).hostname or ""
+    return host == "paikannuspalvelu.fi" or host.endswith(".paikannuspalvelu.fi")
+
+
+def get_paikannuspalvelu_headers():
+    """
+    Paikannuspalvelu requires the client to identify itself with a User-Agent
+    "<app> (<contact>)" and a Referer. Both are derived from SERVICEMAP_BASE_URL.
+    """
+    base_url = settings.SERVICEMAP_BASE_URL
+    if not base_url:
+        return {"User-Agent": "smbackend"}
+    return {"User-Agent": f"smbackend (+{base_url})", "Referer": f"{base_url}/"}
+
+
 def get_json_data(url, raise_on_error=False):
     """
     Fetch JSON from the url. By default failures are logged and an empty dict is
     returned. With raise_on_error=True a network error, a non-2xx response or
     an invalid JSON body raises, so that e.g. a Celery task fails visibly.
     """
+    headers = {}
     if url.startswith(URLS[INFRAROAD][WORKS].split("=")[0] + "="):
-        response = requests.get(
-            url, headers=URLS[INFRAROAD][TOKEN], timeout=REQUEST_TIMEOUT
-        )
-    else:
-        response = requests.get(url, timeout=REQUEST_TIMEOUT)
-        headers = None
+        headers.update(URLS[INFRAROAD][TOKEN])
+    if is_paikannuspalvelu_url(url):
+        headers.update(get_paikannuspalvelu_headers())
+    response = requests.get(url, headers=headers or None, timeout=REQUEST_TIMEOUT)
     if raise_on_error:
-        response = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
         return response.json()
-    response = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT)
     if response.status_code != 200:
         logger.warning(
             f"Fetching Maintenance Unit {url} status code: {response.status_code} response: {response.content}"
@@ -739,7 +753,15 @@ def is_nested_coordinates(coordinates):
 
 
 def get_data_layer(url):
-    ds = DataSource(url)
+    if is_paikannuspalvelu_url(url):
+        # GDAL cannot send the required identifying headers, so fetch the data here
+        response = requests.get(
+            url, headers=get_paikannuspalvelu_headers(), timeout=REQUEST_TIMEOUT
+        )
+        response.raise_for_status()
+        ds = DataSource(response.text)
+    else:
+        ds = DataSource(url)
     assert len(ds) == 1
     return ds[0]
 

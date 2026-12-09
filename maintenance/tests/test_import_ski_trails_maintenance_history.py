@@ -219,3 +219,20 @@ def test_get_json_data_raise_on_error(get_mock):
     assert get_json_data("http://example.com") == {}
     with pytest.raises(requests.HTTPError):
         get_json_data("http://example.com", raise_on_error=True)
+
+
+@patch("maintenance.management.commands.utils.requests.get")
+def test_get_json_data_sends_paikannuspalvelu_headers(get_mock, settings):
+    from maintenance.management.commands.utils import get_json_data
+
+    settings.SERVICEMAP_BASE_URL = "https://example.turku.fi"
+    get_mock.return_value.status_code = 200
+    get_mock.return_value.json.return_value = {"features": []}
+    get_json_data("https://api.paikannuspalvelu.fi/v1/public/track/")
+    get_json_data("https://example.com/other")
+    assert get_mock.call_count == 2
+    assert get_mock.call_args_list[0].kwargs["headers"] == {
+        "User-Agent": "smbackend (+https://example.turku.fi)",
+        "Referer": "https://example.turku.fi/",
+    }
+    assert get_mock.call_args_list[1].kwargs["headers"] is None
