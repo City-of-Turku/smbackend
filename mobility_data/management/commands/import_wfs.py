@@ -1,7 +1,7 @@
 import logging
 
 import yaml
-from django.core.management import BaseCommand
+from django.core.management import BaseCommand, CommandError
 
 from mobility_data.importers.utils import get_root_dir
 from mobility_data.importers.wfs import (
@@ -75,6 +75,7 @@ class Command(BaseCommand):
         }
         imported_names = set()
         cache = {}
+        failed = []
         for feature in self.config["features"]:
             name = feature["content_type_name"]
             if name in imported_names or not (
@@ -110,7 +111,12 @@ class Command(BaseCommand):
                         cache,
                     )
             except Exception as e:
-                logger.warning(f"Discarding content_type {feature} : {e}")
+                logger.exception(f"Discarding content_type {name}: {e}")
+                failed.append(f"{name}: {e!r}")
+        if failed:
+            raise CommandError(
+                "Importing WFS content types failed:\n" + "\n".join(failed)
+            )
 
     def get_shared_sites_group(self, name, shared_with, features_by_name):
         """

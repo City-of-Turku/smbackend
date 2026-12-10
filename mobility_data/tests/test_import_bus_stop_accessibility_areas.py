@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 import pytest
 from django.conf import settings
+from django.core.management import CommandError
 
 from mobility_data.importers import wfs
 from mobility_data.management.commands.import_wfs import Command
@@ -89,21 +90,23 @@ def test_import_bus_stop_accessibility_areas(get_foli_stops):
         )
 
     # The content types are imported together, so one data file is not enough.
-    import_command(
-        "import_wfs",
-        "BusStopAccessibilityAreaWalking",
-        data_file=data_files[0],
-    )
+    with pytest.raises(CommandError, match="BusStopAccessibilityAreaWalking"):
+        import_command(
+            "import_wfs",
+            "BusStopAccessibilityAreaWalking",
+            data_file=data_files[0],
+        )
     assert current_ids() == previous_ids
 
     # If the Föli stops can not be fetched, nothing is imported and the previous areas are kept.
     get_foli_stops.side_effect = AssertionError("status code: 500")
-    import_command(
-        "import_wfs",
-        "BusStopAccessibilityAreaWalking",
-        "BusStopAccessibilityAreaCycling",
-        data_file=data_files,
-    )
+    with pytest.raises(CommandError, match="status code: 500"):
+        import_command(
+            "import_wfs",
+            "BusStopAccessibilityAreaWalking",
+            "BusStopAccessibilityAreaCycling",
+            data_file=data_files,
+        )
     assert current_ids() == previous_ids
 
     # If saving the second content type fails, the first one is not saved either.
@@ -119,7 +122,9 @@ def test_import_bus_stop_accessibility_areas(get_foli_stops):
         MobileUnit.objects.filter(content_types=walking_type).delete()
         save_wfs_objects(config, objects)
 
-    with patch.object(wfs, "save_wfs_objects", side_effect=fail_on_cycling):
+    with patch.object(
+        wfs, "save_wfs_objects", side_effect=fail_on_cycling
+    ), pytest.raises(CommandError, match="saving failed"):
         import_command(
             "import_wfs",
             "BusStopAccessibilityAreaWalking",
