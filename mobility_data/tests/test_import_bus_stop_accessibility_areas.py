@@ -12,16 +12,22 @@ DataSource to fail when loading data.
 from unittest.mock import patch
 
 import pytest
+import yaml
 from django.conf import settings
 from django.core.management import CommandError
 
 from mobility_data.importers import wfs
-from mobility_data.management.commands.import_wfs import Command
+from mobility_data.management.commands.import_wfs import (
+    Command,
+    CONFIG_FILE,
+    get_yaml_config,
+)
 from mobility_data.models import ContentType, MobileUnit
 
 from .utils import import_command
 
 DATA_PATH = f"{settings.BASE_DIR}/mobility_data/tests/data"
+COMMAND_MODULE = "mobility_data.management.commands.import_wfs"
 
 
 @pytest.mark.django_db
@@ -150,3 +156,111 @@ def test_data_file_arguments():
     )
     assert options.data_file == ["a.gml", "b.gml"]
     assert options.content_type_names == ["Walking", "Cycling"]
+
+
+@pytest.mark.django_db
+@patch(
+    "mobility_data.importers.accessibility_area_sites.get_foli_stops", return_value=[]
+)
+def test_import_wfs_feature_with_site_locations(get_foli_stops):
+    """A content type with site locations, but without shared sites, is imported alone."""
+    config = next(
+        feature
+        for feature in get_yaml_config(CONFIG_FILE)["features"]
+        if feature["content_type_name"] == "BusStopAccessibilityAreaWalking"
+    )
+    del config["site_locations"]["shared_with"]
+    wfs.import_wfs_feature(
+        config, f"{DATA_PATH}/bus_stop_accessibility_areas_walking.gml"
+    )
+
+    areas = MobileUnit.objects.filter(
+        content_types__type_name="BusStopAccessibilityAreaWalking"
+    )
+    assert areas.count() == 6
+    assert all(area.extra["site_id"] == area.name for area in areas)
+    get_foli_stops.assert_called_once()
+
+
+@pytest.mark.django_db
+def test_import_wfs_invalid_arguments():
+    data_files = [
+        f"{DATA_PATH}/bus_stop_accessibility_areas_walking.gml",
+        f"{DATA_PATH}/bus_stop_accessibility_areas_cycling.gml",
+    ]
+    # Two data files for one content type.
+    with patch(f"{COMMAND_MODULE}.logger") as logger:
+        import_command(
+            "import_wfs", "BusStopAccessibilityAreaWalking", data_file=data_files
+        )
+    assert "Nothing imported" in logger.warning.call_args[0][0]
+
+    # A content type that is not in the config.
+    with patch(f"{COMMAND_MODULE}.logger") as logger:
+        import_command("import_wfs", "UnknownContentType")
+    assert "UnknownContentType not found" in logger.warning.call_args[0][0]
+    assert not ContentType.objects.exists()
+
+
+@pytest.mark.django_db
+def test_import_wfs_invalid_config_file(tmp_path):
+    def stops(*shared_with):
+        return {"source": "foli_stops", "shared_with": list(shared_with)}
+
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(
+        yaml.safe_dump(
+            {
+                "features": [
+                    # No wfs_layer, the content types are discarded.
+                    {"content_type_name": "NoLayer"},
+                    {
+                        "content_type_name": "SharedNoLayer",
+                        "wfs_layer": "GIS:Layer",
+                        "site_locations": stops("SharedNoLayer2"),
+                    },
+                    {
+                        "content_type_name": "SharedNoLayer2",
+                        "site_locations": stops("SharedNoLayer"),
+                    },
+                    # The content type it shares the sites with is not in the config.
+                    {
+                        "content_type_name": "SharedMissing",
+                        "wfs_layer": "GIS:Layer",
+                        "site_locations": stops("Missing"),
+                    },
+                ]
+            }
+        )
+    )
+    with patch(f"{COMMAND_MODULE}.logger"), patch.object(
+        wfs, "logger"
+    ) as wfs_logger, pytest.raises(CommandError) as error:
+        import_command("import_wfs", config_file=str(config_file))
+
+    # Only the content type with the missing shared content type fails.
+    assert str(error.value) == (
+        "Importing WFS content types failed:\n"
+        "SharedMissing: ValueError(\"'shared_with' content types not found in config: ['Missing']\")"
+    )
+    messages = [call[0][0] for call in wfs_logger.warning.call_args_list]
+    assert len(messages) == 2
+    assert all("no wfs_layer defined" in message for message in messages)
+    assert not ContentType.objects.exists()
+
+    with patch.object(wfs, "logger") as wfs_logger:
+        assert not wfs.is_valid_config({"wfs_layer": "GIS:Layer"})
+    assert "'content_type_name' is required" in wfs_logger.warning.call_args[0][0]
+
+
+def test_data_files_of_content_types():
+    command = Command()
+    # No data files, the content types are read from the WFS.
+    assert command.get_data_files(["Walking", "Cycling"], [], []) == [None, None]
+    # One data file is used for all content types.
+    assert command.get_data_file("Walking", [], ["a.gml"]) == "a.gml"
+    # A content type that was not given has no data file.
+    assert (
+        command.get_data_file("Other", ["Walking", "Cycling"], ["a.gml", "b.gml"])
+        is None
+    )

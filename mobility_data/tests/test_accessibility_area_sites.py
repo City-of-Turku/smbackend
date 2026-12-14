@@ -375,6 +375,50 @@ def test_site_unit_overrides():
 
 
 @pytest.mark.django_db
+def test_site_unit_overrides_not_found():
+    # Inside the areas, but the overrides are used instead.
+    create_unit(306, "Karhunaukion koulu", KARHUNAUKIO)
+    create_unit(226, "Skanssin koulu", SKANSSI)
+    objects = [
+        area("Karhunaukion koulu", KARHUNAUKIO, 300, 15, kohde_id=0),
+        area("Skanssin koulu", SKANSSI, 300, 10, kohde_id=0),
+    ]
+    overrides = {
+        "Karhunaukion koulu": {"unit_id": 99999},
+        "Skanssin koulu": {"lat": 60.43},
+    }
+    with patch(f"{SITES_MODULE}.logger") as logger:
+        add_site_locations(objects, units_config(overrides))
+
+    assert objects[0].extra["site_locations"] == []
+    assert objects[1].extra["site_locations"] == []
+    messages = [call[0][0] for call in logger.warning.call_args_list]
+    assert any("Unit 99999" in message for message in messages)
+    assert any(
+        "Invalid override of 'Skanssin koulu'" in message for message in messages
+    )
+
+
+@pytest.mark.django_db
+def test_site_unit_id_not_found():
+    create_unit(1500, "Hepokullan koulu", HEPOKULTA, offset=(20, 0))
+    objects = [
+        # The unit of the id does not exist, the unit is found by the name.
+        area("Hepokullan koulu", HEPOKULTA, 300, 10, kohde_id=99999),
+        # No units inside the area.
+        area("Kastun koulu", KASTU, 300, 10, kohde_id=0),
+        # Areas without a name are not grouped into sites.
+        area("", SKANSSI, 300, 10),
+    ]
+    with patch(f"{SITES_MODULE}.logger"):
+        add_site_locations(objects, units_config())
+
+    assert objects[0].extra["site_locations"][0]["unit_id"] == 1500
+    assert objects[1].extra["site_locations"] == []
+    assert "site_id" not in objects[2].extra
+
+
+@pytest.mark.django_db
 def test_site_stops():
     stops = [
         foli_stop("Suikkilantie", "101", HEPOKULTA, offset=(-30, 0)),
