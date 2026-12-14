@@ -1,10 +1,22 @@
 import json
+from datetime import timedelta
+from urllib.parse import quote
 from xml.parsers.expat import ExpatError
 
 import requests
 import xmltodict
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
+
+END_DATE_OFFSET_DAYS = 30
+
+
+def get_next_minute(now=None):
+    """Return the start of the next minute (local time) after now,
+    e.g. 9:32:15 -> 9:33."""
+    now = timezone.localtime(now or timezone.now())
+    return now.replace(second=0, microsecond=0) + timedelta(minutes=1)
 
 
 class IoTDataSource(models.Model):
@@ -28,10 +40,30 @@ class IoTDataSource(models.Model):
     def __str__(self):
         return self.source_name
 
+    def get_url(self, now=None):
+        """Return the url with the placeholders replaced.
+
+        {start_date}: date of the next minute, e.g. 2.12.2026
+        {start_time}: time of the next minute, e.g. 9:33
+        {end_date}: date END_DATE_OFFSET_DAYS days after the start date
+        """
+        url = self.url
+        if any(p in url for p in ("{start_date}", "{start_time}", "{end_date}")):
+            start = get_next_minute(now)
+            end = start + timedelta(days=END_DATE_OFFSET_DAYS)
+            url = (
+                url.replace("{start_date}", f"{start.day}.{start.month}.{start.year}")
+                .replace(
+                    "{start_time}", quote(f"{start.hour}:{start.minute:02d}", safe="")
+                )
+                .replace("{end_date}", f"{end.day}.{end.month}.{end.year}")
+            )
+        return url
+
     def clean(self):
         # Test if url exists
         try:
-            response = requests.get(self.url, headers=self.headers)
+            response = requests.get(self.get_url(), headers=self.headers)
         except requests.exceptions.ConnectionError:
             raise ValidationError(f"The given url {self.url} does not exist.")
 

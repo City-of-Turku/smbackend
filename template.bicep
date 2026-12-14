@@ -1105,10 +1105,6 @@ var actionGroupEmailReceivers = [for (email, i) in alertEmailAddresses: {
   emailAddress: email
   useCommonAlertSchema: true
 }]
-var redisDownAlertName = isProduction ? 'metricAlerts_SM_Redis_Down_name' : 'metricAlerts_Redis_Cache_Down_name'
-var redisDownAlertDescription = isProduction ? 'Service map Redis cache is down. As Celery periodic tasks are dependant on continuous cache connection, the SM backend API service needs to be restarted for periodic tasks to work again.\n\nSee Gonflu (https://gofore.atlassian.net/wiki/spaces/Flow/pages/1503077592/Continuity+Maintenance+guide+TKUAOK#5.1-Palvelukartta-Celery-API-sudden-fail) for further details.'
-  : 'Alerts when CPU min reaches 0%. This is to alert that the app connected to this cache might need a restart since Celery might not be able to pickup a new cache connection.'
-var redisDownAlertEvaluationFrequency = isProduction ? 'PT1M' : 'PT5M'
 
 @description('Send alerts related to resource group (test: single email; prod: service center + email)')
 resource actionGroup 'microsoft.insights/actionGroups@2024-10-01-preview' = {
@@ -1129,43 +1125,4 @@ resource actionGroup 'microsoft.insights/actionGroups@2024-10-01-preview' = {
     azureFunctionReceivers: []
     armRoleReceivers: []
   }
-}
-
-@description('Alerts when Redis cache CPU is 0% (cache down); triggers action group for API restart.')
-resource metricAlertRedisCacheDown 'microsoft.insights/metricAlerts@2018-03-01' = {
-  name: redisDownAlertName
-  location: 'global'
-  properties: {
-    description: redisDownAlertDescription
-    severity: 2
-    enabled: true
-    scopes: [cache.id]
-    evaluationFrequency: redisDownAlertEvaluationFrequency
-    windowSize: 'PT5M'
-    criteria: {
-      allOf: [
-        {
-          threshold: json('0')
-          name: 'Metric1'
-          metricNamespace: 'Microsoft.Cache/Redis'
-          metricName: 'percentProcessorTime'
-          operator: 'LessThanOrEqual'
-          timeAggregation: 'Minimum'
-          skipMetricValidation: false
-          criterionType: 'StaticThresholdCriterion'
-        }
-      ]
-      'odata.type': 'Microsoft.Azure.Monitor.MultipleResourceMultipleMetricCriteria'
-    }
-    autoMitigate: true
-    targetResourceType: 'Microsoft.Cache/Redis'
-    targetResourceRegion: 'swedencentral'
-    actions: [
-      {
-        actionGroupId: actionGroup.id
-        webHookProperties: {}
-      }
-    ]
-  }
-  dependsOn: [cache]
 }

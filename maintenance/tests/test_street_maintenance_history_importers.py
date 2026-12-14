@@ -1,6 +1,9 @@
+from datetime import datetime, timezone as dt_timezone
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
+from django.contrib.gis.geos import Point
 
 from maintenance.management.commands.constants import DESTIA, INFRAROAD
 from maintenance.models import MaintenanceUnit, MaintenanceWork
@@ -178,6 +181,7 @@ def test_infraroad(
         create_maintenance_works,
     )
 
+    current_date = int(datetime.now().timestamp())
     # Test unit creation
     get_json_data_mock.return_value = get_routa_units_mock_data(1)
     num_created_units, num_del_units = create_maintenance_units(INFRAROAD)
@@ -194,7 +198,7 @@ def test_infraroad(
     assert num_created_units == 0
     assert num_del_units == 0
     assert MaintenanceUnit.objects.count() == 1
-    get_json_data_mock.return_value = get_routa_works_mock_data(3)
+    get_json_data_mock.return_value = get_routa_works_mock_data(3, current_date)
     num_created_works, num_del_works = create_maintenance_works(INFRAROAD, 1, 10)
     assert num_created_works == 4
     assert num_del_works == 0
@@ -203,7 +207,7 @@ def test_infraroad(
     work_id = work.id
     work.events = ["auraus"]
     work.original_event_names = ["Auraus"]
-    get_json_data_mock.return_value = get_routa_works_mock_data(1)
+    get_json_data_mock.return_value = get_routa_works_mock_data(1, current_date)
     num_created_works, num_del_works = create_maintenance_works(INFRAROAD, 1, 10)
     assert num_created_works == 0
     assert num_del_works == 2
@@ -222,7 +226,7 @@ def test_infraroad(
     work_dup = MaintenanceWork.objects.first()
     work_dup.pk = 42
     work_dup.save()
-    get_json_data_mock.return_value = get_routa_works_mock_data(1)
+    get_json_data_mock.return_value = get_routa_works_mock_data(1, current_date)
     num_created_works, num_del_works = create_maintenance_works(INFRAROAD, 1, 10)
     assert num_created_works == 0
     assert num_del_works == 1
@@ -274,3 +278,19 @@ def test_destia(
     assert num_del_works == 2
     assert work_id == MaintenanceWork.objects.first().id
     assert MaintenanceWork.objects.count() == 1
+
+
+def test_work_key_matches_ambiguous_dst_timestamp():
+    """
+    A work timestamped in the DST fall-back hour must match the same instant
+    read back from the DB in UTC, or it would be recreated on every import.
+    """
+    from maintenance.management.commands.utils import _work_key
+
+    point = Point(22.26, 60.45, srid=4326)
+    # 03:30 on 2025-10-26 is ambiguous in Helsinki; fold=0 is EEST (UTC+3).
+    local = datetime(2025, 10, 26, 3, 30, tzinfo=ZoneInfo("Europe/Helsinki"))
+    from_db = datetime(2025, 10, 26, 0, 30, tzinfo=dt_timezone.utc)
+    assert _work_key(1, local, point, ["auraus"], ["au"]) == _work_key(
+        1, from_db, point, ["auraus"], ["au"]
+    )
