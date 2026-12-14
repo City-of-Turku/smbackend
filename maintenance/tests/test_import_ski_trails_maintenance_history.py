@@ -1,4 +1,6 @@
 import json
+import logging
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -30,6 +32,11 @@ def test_sanitize_maintenance_condition_note():
     assert sanitize_maintenance_condition_note(" null ") is None
     assert (
         sanitize_maintenance_condition_note("null<attention>null</attention>") is None
+    )
+    assert sanitize_maintenance_condition_note("null<attention>3</attention>") is None
+    assert (
+        sanitize_maintenance_condition_note("Hiekkaa ladulla<attention>3</attention>")
+        == "Hiekkaa ladulla"
     )
     assert sanitize_maintenance_condition_note("Latu ok") == "Latu ok"
     assert sanitize_maintenance_condition_note("annulloida") == "annulloida"
@@ -139,6 +146,7 @@ def test_import_ski_trails_maintenance_history(
         "length": "1,5",
         "lights": "6-22",
         "condition_note": "Latu ok",
+        "condition_attention": 2,
     }
     assert um_863.target == UnitMaintenance.SKI_TRAIL
     # Condition should be USABLE since mock data has 'conditioned': 1
@@ -149,5 +157,158 @@ def test_import_ski_trails_maintenance_history(
     # --- geometry_id 864: days_ago=30 (API cap) → maintained_at must be None ---
     um_864 = UnitMaintenance.objects.get(geometries__geometry_id=864)
     assert um_864.target == UnitMaintenance.SKI_TRAIL
+    # Mock data has 'conditioned': 2, but no recent maintenance overrides it
     assert um_864.condition == UnitMaintenance.UNUSABLE
     assert um_864.maintained_at is None
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    "days_ago,conditioned,expected",
+    [
+        (30, 2, UnitMaintenance.UNUSABLE),
+        (30, 1, UnitMaintenance.UNUSABLE),
+        (2, 2, UnitMaintenance.FAIRLY_USABLE),
+        (2, 1, UnitMaintenance.USABLE),
+        (2, 0, UnitMaintenance.UNUSABLE),
+        (2, None, UnitMaintenance.UNDEFINED),
+        (2, 5, UnitMaintenance.UNDEFINED),
+    ],
+)
+def test_ski_maintenance_condition_mapping(
+    unit_maintenance_geometries, units, days_ago, conditioned, expected
+):
+    from maintenance.management.commands.import_ski_trails_maintenance_history import (
+        save_maintenance_history,
+    )
+
+    properties = {
+        "date": "2024-08-26 11:56",
+        "location_id": 863,
+        "name": "Oriketo-Räntämäki",
+        "days_ago": days_ago,
+        "conditioned": conditioned,
+    }
+    save_maintenance_history(
+        {"features": [{"type": "Feature", "properties": properties}]}
+    )
+    assert (
+        UnitMaintenance.objects.get(geometries__geometry_id=863).condition == expected
+    )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_ski_trails_import_summary_and_errors():
+    from maintenance.management.commands.import_ski_trails_maintenance_history import (
+        save_maintenance_history,
+    )
+
+    summary = save_maintenance_history({"features": []})
+    assert summary["created"] == 0 and summary["deleted"] == 0
+    for invalid in ({}, {"features": None}, []):
+        with pytest.raises(ValueError):
+            save_maintenance_history(invalid)
+
+
+@patch("maintenance.management.commands.utils.requests.get")
+def test_get_json_data_raise_on_error(get_mock):
+    import requests
+
+    from maintenance.management.commands.utils import get_json_data
+
+    response = requests.Response()
+    response.status_code = 403
+    get_mock.return_value = response
+    assert get_json_data("http://example.com") == {}
+    with pytest.raises(requests.HTTPError):
+        get_json_data("http://example.com", raise_on_error=True)
+
+
+@patch("maintenance.management.commands.utils.requests.get")
+def test_get_json_data_sends_paikannuspalvelu_headers(get_mock, settings, caplog):
+    import requests
+
+    from maintenance.management.commands.utils import get_json_data
+
+    settings.SERVICEMAP_BASE_URL = "https://example.turku.fi"
+    response = requests.Response()
+    response.status_code = 200
+    response.reason = "OK"
+    response._content = b'{"features": []}'
+    response.url = "https://api.paikannuspalvelu.fi/v1/public/track/?data_key=secret"
+    response.elapsed = timedelta(milliseconds=5)
+    response.request = requests.Request("GET", response.url).prepare()
+    get_mock.return_value = response
+    with caplog.at_level(logging.DEBUG, logger="maintenance"):
+        get_json_data("https://api.paikannuspalvelu.fi/v1/public/track/")
+    assert "HTTP request: GET" in caplog.text and "secret" not in caplog.text
+    get_json_data("https://example.com/other")
+    assert get_mock.call_count == 2
+    assert get_mock.call_args_list[0].kwargs["headers"] == {
+        "User-Agent": "Palvelukartta (https://example.turku.fi)",
+        "Referer": "https://example.turku.fi/",
+    }
+    assert get_mock.call_args_list[1].kwargs["headers"] is None
+
+
+def test_mask_url_secrets_and_headers():
+    from maintenance.management.commands.utils import mask_headers, mask_url_secrets
+
+    masked = mask_url_secrets(
+        "https://api.paikannuspalvelu.fi/v1/x/?data_key=abc123&format=geojson"
+    )
+    assert "abc123" not in masked and "format=geojson" in masked
+    assert mask_headers({"Authorization": "x", "Referer": "r"}) == {
+        "Authorization": "***",
+        "Referer": "r",
+    }
+
+
+def test_parse_condition_attention():
+    from maintenance.management.commands.utils import parse_condition_attention
+
+    assert parse_condition_attention(None, 3) == 0
+    assert parse_condition_attention("Latu ok", 3) == 0
+    assert parse_condition_attention("null<attention>null</attention>", 3) == 0
+    assert parse_condition_attention("Latu<attention>0</attention>", 3) == 0
+    assert parse_condition_attention("Hiekkaa<attention>3</attention>", 3) == 3
+    assert parse_condition_attention("<attention> 2 </attention>", 3) == 2
+    # Out-of-range or non-numeric codes are ignored
+    assert parse_condition_attention("x<attention>4</attention>", 3) == 0
+    assert parse_condition_attention("x<attention>-1</attention>", 3) == 0
+    assert parse_condition_attention("x<attention>abc</attention>", 3) == 0
+
+
+def test_merge_descriptions_condition_attention():
+    from maintenance.management.commands.utils import (
+        merge_ice_track_unit_description,
+        merge_ski_trail_unit_description,
+    )
+
+    ski = json.loads(
+        merge_ski_trail_unit_description(
+            None, condition_note="Jäinen<attention>2</attention>", condition_attention=2
+        )
+    )
+    assert ski["condition_attention"] == 2
+    assert ski["condition_note"] == "Jäinen"
+    # Not provided: previous value is kept; 0 removes the key
+    kept = json.loads(merge_ski_trail_unit_description(json.dumps(ski)))
+    assert kept["condition_attention"] == 2
+    cleared = json.loads(
+        merge_ski_trail_unit_description(
+            json.dumps(ski), condition_note="Ok", condition_attention=0
+        )
+    )
+    assert "condition_attention" not in cleared
+
+    ice = json.loads(
+        merge_ice_track_unit_description(
+            None, condition_note="Vettä<attention>2</attention>", condition_attention=2
+        )
+    )
+    assert ice == {
+        "condition_note": "Vettä",
+        "description": "",
+        "condition_attention": 2,
+    }
