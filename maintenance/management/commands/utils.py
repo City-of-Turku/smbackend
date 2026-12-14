@@ -149,7 +149,7 @@ def log_http_exchange(response):
     )
     if not ok:
         message += f" body={response.text[:LOGGED_BODY_MAX_LENGTH]!r}"
-    logger.log(logging.INFO if ok else logging.WARNING, message)
+    logger.log(logging.DEBUG if ok else logging.WARNING, message)
 
 
 def get_json_data(url, raise_on_error=False):
