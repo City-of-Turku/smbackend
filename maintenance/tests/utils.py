@@ -437,7 +437,7 @@ def get_ski_trails_maintenance_history_mock_data():
                     "conditioned": 1,
                     "length": "1,5",
                     "lights": "6-22",
-                    "condition_note": "Latu ok",
+                    "condition_note": "Latu ok<attention>2</attention>",
                 },
                 "geometry": {
                     "coordinates": [22.312831834656, 60.47943016396],
@@ -492,7 +492,7 @@ def get_ice_tracks_maintenance_history_mock_data():
                     "conditioned": true,
                     "conditioned_at": "2024-10-04 14:30:06",
                     "conditioned_by": "Österlund Joni",
-                    "condition_note": "Jää hyvä",
+                    "condition_note": "Jää hyvä<attention>1</attention>",
                     "address": "Prelaatinpolku 7",
                     "zip": "20540",
                     "city": "Turku",

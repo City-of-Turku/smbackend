@@ -874,6 +874,40 @@ _ATTENTION_TAG_IN_CONDITION_NOTE = re.compile(
 )
 
 
+_ATTENTION_CODE_IN_CONDITION_NOTE = re.compile(
+    r"<attention>\s*(.*?)\s*</attention>", re.IGNORECASE | re.DOTALL
+)
+# Highest valid attention code per target. 0 = no attention.
+# Ski: 1 = little snow, 2 = icy, 3 = sand on the trail.
+# Ice: 1 = sand on the ice, 2 = water on the ice.
+SKI_TRAIL_MAX_ATTENTION_CODE = 3
+ICE_TRACK_MAX_ATTENTION_CODE = 2
+
+
+def parse_condition_attention(value, max_code):
+    """
+    Extract the numeric code of the "<attention>N</attention>" marker the API appends
+    to condition_note. Returns 0 when there is no marker or the code is empty/null.
+    Unknown or out-of-range codes are logged and treated as 0.
+    """
+    if value is None:
+        return 0
+    match = _ATTENTION_CODE_IN_CONDITION_NOTE.search(str(value))
+    if not match:
+        return 0
+    raw = match.group(1)
+    if raw == "" or raw.lower() == "null":
+        return 0
+    try:
+        code = int(raw)
+    except ValueError:
+        code = None
+    if code is None or not 0 <= code <= max_code:
+        logger.warning(f"Ignoring unknown condition attention code {raw!r}")
+        return 0
+    return code
+
+
 def sanitize_maintenance_condition_note(value):
     """
     Normalize API/legacy condition_note for JSON: None becomes JSON null.
@@ -966,13 +1000,24 @@ def _ski_json_str(value):
     return "" if value is None else str(value)
 
 
+def _add_condition_attention(payload, cur):
+    attention = cur.get("condition_attention")
+    if isinstance(attention, int) and not isinstance(attention, bool) and attention > 0:
+        payload["condition_attention"] = attention
+
+
 def merge_ski_trail_unit_description(
-    existing_text, length=None, lights=None, condition_note=None
+    existing_text,
+    length=None,
+    lights=None,
+    condition_note=None,
+    condition_attention=None,
 ) -> str:
     """
     Returns stringified JSON for services_unit.description:
-    {"length":"","lights":"","condition_note":<str or JSON null>}
-    None for length/lights/condition_note means leave the previous value when
+    {"length":"","lights":"","condition_note":<str or JSON null>[,"condition_attention":N]}
+    condition_attention is an int code (see parse_condition_attention), omitted when 0.
+    None for length/lights/condition_note/condition_attention means leave the previous value when
     merging from API; condition_note is normalized (faulty \"null\" values -> JSON null).
     """
     cur = None
@@ -991,26 +1036,29 @@ def merge_ski_trail_unit_description(
         cur["lights"] = _ski_json_str(lights)
     if condition_note is not None:
         cur["condition_note"] = condition_note
+    if condition_attention is not None:
+        cur["condition_attention"] = condition_attention
     cn_out = (
         sanitize_maintenance_condition_note(condition_note)
         if condition_note is not None
         else sanitize_maintenance_condition_note(cur.get("condition_note"))
     )
-    return _services_unit_description_json_string(
-        {
-            "length": _ski_json_str(cur.get("length", "")),
-            "lights": _ski_json_str(cur.get("lights", "")),
-            "condition_note": cn_out,
-        }
-    )
+    payload = {
+        "length": _ski_json_str(cur.get("length", "")),
+        "lights": _ski_json_str(cur.get("lights", "")),
+        "condition_note": cn_out,
+    }
+    _add_condition_attention(payload, cur)
+    return _services_unit_description_json_string(payload)
 
 
 def merge_ice_track_unit_description(
-    existing_text, condition_note=None, description=None
+    existing_text, condition_note=None, description=None, condition_attention=None
 ) -> str:
     """
     Returns stringified JSON for services_unit.description:
-    {"condition_note":<str or JSON null>,"description":"<html from API>"}
+    {"condition_note":<str or JSON null>,"description":"<html from API>"
+     [,"condition_attention":N]} (int code, omitted when 0)
     None means leave previous value when existing JSON is ice-shaped.
     Non-JSON existing text is treated as legacy HTML and wrapped in description.
     condition_note is normalized like merge_ski_trail_unit_description.
@@ -1032,21 +1080,21 @@ def merge_ice_track_unit_description(
         cur["condition_note"] = condition_note
     if description is not None:
         cur["description"] = str(description)
+    if condition_attention is not None:
+        cur["condition_attention"] = condition_attention
     cn_out = (
         sanitize_maintenance_condition_note(condition_note)
         if condition_note is not None
         else sanitize_maintenance_condition_note(cur.get("condition_note"))
     )
-    return _services_unit_description_json_string(
-        {
-            "condition_note": cn_out,
-            "description": (
-                ""
-                if cur.get("description") is None
-                else str(cur.get("description", ""))
-            ),
-        }
-    )
+    payload = {
+        "condition_note": cn_out,
+        "description": (
+            "" if cur.get("description") is None else str(cur.get("description", ""))
+        ),
+    }
+    _add_condition_attention(payload, cur)
+    return _services_unit_description_json_string(payload)
 
 
 def maintenance_import_property_value(properties, key):

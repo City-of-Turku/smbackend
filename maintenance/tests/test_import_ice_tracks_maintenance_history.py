@@ -74,6 +74,7 @@ def test_import_ice_tracks_maintenance_history(
     }
     ice_desc = json.loads(um1.unit.description)
     assert ice_desc["condition_note"] == "Jää hyvä"
+    assert ice_desc["condition_attention"] == 1
     assert ice_desc["description"] == ""
     assert um1.unit.street_address == "Prelaatinpolku 7"
     assert um1.unit.address_zip == "20540"

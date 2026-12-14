@@ -19,6 +19,8 @@ from .utils import (
     maintenance_import_property_value,
     map_conditioned_to_condition,
     merge_ski_trail_unit_description,
+    parse_condition_attention,
+    SKI_TRAIL_MAX_ATTENTION_CODE,
 )
 
 logger = logging.getLogger(__name__)
@@ -183,6 +185,13 @@ def save_maintenance_history(json_data):
                 length=length_val,
                 lights=lights_val,
                 condition_note=note_val,
+                condition_attention=(
+                    None
+                    if note_val is None
+                    else parse_condition_attention(
+                        note_val, SKI_TRAIL_MAX_ATTENTION_CODE
+                    )
+                ),
             ),
         )
 

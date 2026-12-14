@@ -19,6 +19,8 @@ from .utils import (
     maintenance_import_property_value,
     map_conditioned_to_condition,
     merge_ice_track_unit_description,
+    parse_condition_attention,
+    ICE_TRACK_MAX_ATTENTION_CODE,
 )
 
 logger = logging.getLogger(__name__)
@@ -113,6 +115,13 @@ def save_maintenance_history(json_data):
                 existing_desc,
                 condition_note=note_val,
                 description=desc_val,
+                condition_attention=(
+                    None
+                    if note_val is None
+                    else parse_condition_attention(
+                        note_val, ICE_TRACK_MAX_ATTENTION_CODE
+                    )
+                ),
             ),
         )
 

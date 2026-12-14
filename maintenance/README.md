@@ -85,6 +85,22 @@ Requests to `paikannuspalvelu.fi` identify the client as required by the provide
 `https://localpalvelukartta-api.turku.fi`, test `https://testipalvelukartta-api.turku.fi`,
 prod `https://palvelukartta-api.turku.fi`.
 
+The user-entered `condition_note` carries a trailing `<attention>N</attention>` marker. The
+importers strip it from the stored `condition_note` and store the code as the integer
+`condition_attention` in the unit description JSON (omitted when 0/empty). The backend
+does not translate it; the UI does, by code. Unknown or out-of-range codes are logged
+and ignored.
+
+| Code | Ski trails | Ice tracks |
+|---|---|---|
+| 0 | none | none |
+| 1 | vähäluminen (little snow) | hiekkaa jäällä (sand on ice) |
+| 2 | jäinen (icy) | vettä jäällä (water on ice) |
+| 3 | hiekkaa ladulla (sand on trail) | - |
+
+Ski trail `conditioned`: 0 = UNUSABLE (closed, dangerous), 1 = USABLE (open, good),
+2 = FAIRLY_USABLE (open, fair). Ice track `conditioned`: 0 = UNUSABLE, 1 = USABLE.
+
 Ski trail feature properties: `location_id` (geometry id), `name`
 (`"fi|sv|en"`, the `|` separated multilingual name), `date`, `days_ago`
 (30 = API cap, no known maintenance date), `conditioned` (0/1/2/null),

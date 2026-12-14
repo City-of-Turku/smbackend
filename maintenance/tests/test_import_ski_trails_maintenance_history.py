@@ -144,6 +144,7 @@ def test_import_ski_trails_maintenance_history(
         "length": "1,5",
         "lights": "6-22",
         "condition_note": "Latu ok",
+        "condition_attention": 2,
     }
     assert um_863.target == UnitMaintenance.SKI_TRAIL
     # Condition should be USABLE since mock data has 'conditioned': 1
@@ -249,3 +250,49 @@ def test_mask_url_secrets_and_headers():
         "Authorization": "***",
         "Referer": "r",
     }
+
+
+def test_parse_condition_attention():
+    from maintenance.management.commands.utils import parse_condition_attention
+
+    assert parse_condition_attention(None, 3) == 0
+    assert parse_condition_attention("Latu ok", 3) == 0
+    assert parse_condition_attention("null<attention>null</attention>", 3) == 0
+    assert parse_condition_attention("Latu<attention>0</attention>", 3) == 0
+    assert parse_condition_attention("Hiekkaa<attention>3</attention>", 3) == 3
+    assert parse_condition_attention("<attention> 2 </attention>", 3) == 2
+    # Out-of-range or non-numeric codes are ignored
+    assert parse_condition_attention("x<attention>4</attention>", 3) == 0
+    assert parse_condition_attention("x<attention>-1</attention>", 3) == 0
+    assert parse_condition_attention("x<attention>abc</attention>", 3) == 0
+
+
+def test_merge_descriptions_condition_attention():
+    from maintenance.management.commands.utils import (
+        merge_ice_track_unit_description,
+        merge_ski_trail_unit_description,
+    )
+
+    ski = json.loads(
+        merge_ski_trail_unit_description(
+            None, condition_note="Jäinen<attention>2</attention>", condition_attention=2
+        )
+    )
+    assert ski["condition_attention"] == 2
+    assert ski["condition_note"] == "Jäinen"
+    # Not provided: previous value is kept; 0 removes the key
+    kept = json.loads(merge_ski_trail_unit_description(json.dumps(ski)))
+    assert kept["condition_attention"] == 2
+    cleared = json.loads(
+        merge_ski_trail_unit_description(
+            json.dumps(ski), condition_note="Ok", condition_attention=0
+        )
+    )
+    assert "condition_attention" not in cleared
+
+    ice = json.loads(
+        merge_ice_track_unit_description(
+            None, condition_note="Vettä<attention>2</attention>", condition_attention=2
+        )
+    )
+    assert ice == {"condition_note": "Vettä", "description": "", "condition_attention": 2}
