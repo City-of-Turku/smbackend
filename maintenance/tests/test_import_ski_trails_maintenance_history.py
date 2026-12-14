@@ -236,3 +236,16 @@ def test_get_json_data_sends_paikannuspalvelu_headers(get_mock, settings):
         "Referer": "https://example.turku.fi/",
     }
     assert get_mock.call_args_list[1].kwargs["headers"] is None
+
+
+def test_mask_url_secrets_and_headers():
+    from maintenance.management.commands.utils import mask_headers, mask_url_secrets
+
+    masked = mask_url_secrets(
+        "https://api.paikannuspalvelu.fi/v1/x/?data_key=abc123&format=geojson"
+    )
+    assert "abc123" not in masked and "format=geojson" in masked
+    assert mask_headers({"Authorization": "x", "Referer": "r"}) == {
+        "Authorization": "***",
+        "Referer": "r",
+    }

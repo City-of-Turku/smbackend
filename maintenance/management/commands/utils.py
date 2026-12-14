@@ -3,7 +3,7 @@ import logging
 import re
 import zoneinfo
 from datetime import datetime, timedelta
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 import numpy as np
 import polyline
@@ -100,6 +100,58 @@ def get_paikannuspalvelu_headers():
     return {"User-Agent": f"Palvelukartta ({base_url})", "Referer": f"{base_url}/"}
 
 
+SECRET_QUERY_PARAM_PARTS = ("key", "token", "secret", "password", "authorization")
+SECRET_HEADER_NAMES = ("authorization", "cookie", "set-cookie", "proxy-authorization")
+LOGGED_BODY_MAX_LENGTH = 2000
+
+
+def _is_secret_name(name, header=False):
+    name = name.lower()
+    if header:
+        return name in SECRET_HEADER_NAMES or any(
+            part in name for part in ("token", "secret", "api-key", "apikey")
+        )
+    return any(part in name for part in SECRET_QUERY_PARAM_PARTS)
+
+
+def mask_url_secrets(url):
+    """Mask secret query parameters (e.g. data_key) of the url for logging."""
+    parts = urlsplit(url)
+    query = [
+        (k, "***" if _is_secret_name(k) else v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+    ]
+    return urlunsplit(parts._replace(query=urlencode(query, safe="*")))
+
+
+def mask_headers(headers):
+    return {
+        k: "***" if _is_secret_name(k, header=True) else v
+        for k, v in dict(headers or {}).items()
+    }
+
+
+def log_http_exchange(response):
+    """
+    Log the request that was sent and the response received. Non-2xx responses are
+    logged as warnings and include a truncated body.
+    """
+    request = response.request
+    ok = response.ok
+    message = (
+        f"HTTP request: {request.method} {mask_url_secrets(request.url)} "
+        f"request_headers={mask_headers(request.headers)} | "
+        f"HTTP response: status={response.status_code} reason={response.reason!r} "
+        f"elapsed={response.elapsed.total_seconds():.2f}s "
+        f"final_url={mask_url_secrets(response.url)} "
+        f"redirects={[r.status_code for r in response.history]} "
+        f"response_headers={mask_headers(response.headers)}"
+    )
+    if not ok:
+        message += f" body={response.text[:LOGGED_BODY_MAX_LENGTH]!r}"
+    logger.log(logging.INFO if ok else logging.WARNING, message)
+
+
 def get_json_data(url, raise_on_error=False):
     """
     Fetch JSON from the url. By default failures are logged and an empty dict is
@@ -111,7 +163,18 @@ def get_json_data(url, raise_on_error=False):
         headers.update(URLS[INFRAROAD][TOKEN])
     if is_paikannuspalvelu_url(url):
         headers.update(get_paikannuspalvelu_headers())
-    response = requests.get(url, headers=headers or None, timeout=REQUEST_TIMEOUT)
+    log_http = is_paikannuspalvelu_url(url)
+    try:
+        response = requests.get(url, headers=headers or None, timeout=REQUEST_TIMEOUT)
+    except requests.RequestException as exp:
+        if log_http:
+            logger.error(
+                f"HTTP request failed: GET {mask_url_secrets(url)} "
+                f"request_headers={mask_headers(headers)} error={exp!r}"
+            )
+        raise
+    if log_http:
+        log_http_exchange(response)
     if raise_on_error:
         response.raise_for_status()
         return response.json()
