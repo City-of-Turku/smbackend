@@ -1,4 +1,6 @@
 import json
+import logging
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -223,13 +225,23 @@ def test_get_json_data_raise_on_error(get_mock):
 
 
 @patch("maintenance.management.commands.utils.requests.get")
-def test_get_json_data_sends_paikannuspalvelu_headers(get_mock, settings):
+def test_get_json_data_sends_paikannuspalvelu_headers(get_mock, settings, caplog):
+    import requests
+
     from maintenance.management.commands.utils import get_json_data
 
     settings.SERVICEMAP_BASE_URL = "https://example.turku.fi"
-    get_mock.return_value.status_code = 200
-    get_mock.return_value.json.return_value = {"features": []}
-    get_json_data("https://api.paikannuspalvelu.fi/v1/public/track/")
+    response = requests.Response()
+    response.status_code = 200
+    response.reason = "OK"
+    response._content = b'{"features": []}'
+    response.url = "https://api.paikannuspalvelu.fi/v1/public/track/?data_key=secret"
+    response.elapsed = timedelta(milliseconds=5)
+    response.request = requests.Request("GET", response.url).prepare()
+    get_mock.return_value = response
+    with caplog.at_level(logging.DEBUG, logger="maintenance"):
+        get_json_data("https://api.paikannuspalvelu.fi/v1/public/track/")
+    assert "HTTP request: GET" in caplog.text and "secret" not in caplog.text
     get_json_data("https://example.com/other")
     assert get_mock.call_count == 2
     assert get_mock.call_args_list[0].kwargs["headers"] == {
