@@ -2,13 +2,28 @@ import json
 
 from django.core import management
 
+from maintenance.cache import get_unit_maintenance_fingerprint, invalidate_if_changed
+from maintenance.models import UnitMaintenance
 from smbackend.utils import shared_task_email
+
+
+def _import_and_invalidate_cache(command, target, *args):
+    """
+    Run the import command and return its summary. The cached unit_maintenance
+    responses of the target are invalidated only if the imported data changed.
+    """
+    fingerprint = get_unit_maintenance_fingerprint(target)
+    summary = json.loads(management.call_command(command, *args))
+    summary["cache_invalidated"] = invalidate_if_changed(target, fingerprint)
+    return summary
 
 
 @shared_task_email
 def import_ski_trails_maintenance_history(name="import_ski_trails_maintenance_history"):
     # The command returns its summary as a JSON string; it is stored as the task result
-    return json.loads(management.call_command("import_ski_trails_maintenance_history"))
+    return _import_and_invalidate_cache(
+        "import_ski_trails_maintenance_history", UnitMaintenance.SKI_TRAIL
+    )
 
 
 @shared_task_email
@@ -20,8 +35,8 @@ def import_ski_trails(*args, name="import_ski_trails"):
 def import_ice_tracks_maintenance_history(
     *args, name="import_ice_tracks_maintenance_history"
 ):
-    return json.loads(
-        management.call_command("import_ice_tracks_maintenance_history", *args)
+    return _import_and_invalidate_cache(
+        "import_ice_tracks_maintenance_history", UnitMaintenance.ICE_TRACK, *args
     )
 
 

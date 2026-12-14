@@ -25,6 +25,10 @@ from maintenance.api.serializers import (
     UnitMaintenanceGeometrySerializer,
     UnitMaintenanceSerializer,
 )
+from maintenance.cache import (
+    get_unit_maintenance_cache_prefix,
+    UNIT_MAINTENANCE_CACHE_TIMEOUT,
+)
 from maintenance.management.commands.constants import (
     EVENT_CHOICES,
     PROVIDERS,
@@ -120,9 +124,14 @@ class UnitMaintenanceViewSet(viewsets.ReadOnlyModelViewSet):
     filter_backends = [DjangoFilterBackend]
     filterset_class = UnitMaintenaceFilterSet
 
-    @method_decorator(cache_page(60 * 15))
     def list(self, request, *args, **kwargs):
-        return super().list(request, *args, **kwargs)
+        # The key prefix carries the per-target cache version, see maintenance.cache
+        prefix = get_unit_maintenance_cache_prefix(request.query_params.get("target"))
+        parent_list = super().list
+        cached_list = cache_page(UNIT_MAINTENANCE_CACHE_TIMEOUT, key_prefix=prefix)(
+            lambda req: parent_list(req, *args, **kwargs)
+        )
+        return cached_list(request)
 
 
 class UnitMaintenanceGeometryViewSet(viewsets.ReadOnlyModelViewSet):

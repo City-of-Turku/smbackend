@@ -156,5 +156,11 @@ project default `PluralityTokenAuthentication`, and the permission grants nothin
 
 ### Caching
 The `unit_maintenance` and `unit_maintenance_geometry` list endpoints are cached
-for 15 minutes (`cache_page`). Freshly imported data can therefore take up to
-15 minutes to show up in the API; the cache is not invalidated by the import.
+for 15 minutes (`cache_page`). The `unit_maintenance` cache is invalidated per target
+(`SKI_TRAIL` / `ICE_TRACK`) by the ski and ice import tasks, but only when the imported
+data (condition, maintained_at, geometry links, unit name/description/address) actually
+changed; a re-import that only updates `last_imported_time` keeps the cache. This is done
+by versioning the cache key prefix (see `maintenance/cache.py`), so stale entries just
+expire. Requests without a `target` filter are invalidated when either target changes.
+The task result contains `cache_invalidated`. `unit_maintenance_geometry` is not
+invalidated and can lag by up to 15 minutes.
