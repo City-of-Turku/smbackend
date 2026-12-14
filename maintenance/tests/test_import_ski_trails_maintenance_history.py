@@ -295,4 +295,8 @@ def test_merge_descriptions_condition_attention():
             None, condition_note="Vettä<attention>2</attention>", condition_attention=2
         )
     )
-    assert ice == {"condition_note": "Vettä", "description": "", "condition_attention": 2}
+    assert ice == {
+        "condition_note": "Vettä",
+        "description": "",
+        "condition_attention": 2,
+    }

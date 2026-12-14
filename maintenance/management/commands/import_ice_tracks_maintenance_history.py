@@ -16,11 +16,11 @@ from .utils import (
     get_json_data,
     get_or_create_sports_facility_unit,
     get_unit_maintenance_description_source,
+    ICE_TRACK_MAX_ATTENTION_CODE,
     maintenance_import_property_value,
     map_conditioned_to_condition,
     merge_ice_track_unit_description,
     parse_condition_attention,
-    ICE_TRACK_MAX_ATTENTION_CODE,
 )
 
 logger = logging.getLogger(__name__)
