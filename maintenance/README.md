@@ -80,8 +80,8 @@ The importers fetch GeoJSON `FeatureCollection`s from
 
 Requests to `paikannuspalvelu.fi` identify the client as required by the provider:
 `User-Agent: Palvelukartta (<base url>)` and `Referer: <base url>/`, where the base URL is
-`SERVICEMAP_BASE_URL` (falls back to the first non-local host in `ALLOWED_HOSTS`, then to
-`https://localpalvelukartta-api.turku.fi`). Values: local
+`SERVICEMAP_BASE_URL` (defaults to `https://localpalvelukartta-api.turku.fi` if not set;
+`template.bicep` sets it to `apiUrl` for test and prod). Values: local
 `https://localpalvelukartta-api.turku.fi`, test `https://testipalvelukartta-api.turku.fi`,
 prod `https://palvelukartta-api.turku.fi`.
 

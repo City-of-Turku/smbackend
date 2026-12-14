@@ -131,17 +131,10 @@ LOCAL_BASE_URL = "https://localpalvelukartta-api.turku.fi"
 def _get_base_url():
     """
     Public base URL of this environment, e.g. https://api.turku.fi. Used to
-    identify us to external APIs. Falls back to the first real host in ALLOWED_HOSTS,
-    and to the local development URL if there is none.
+    identify us to external APIs. Taken only from SERVICEMAP_BASE_URL; the local
+    development URL is used if it is not set.
     """
-    base_url = env("SERVICEMAP_BASE_URL").strip().rstrip("/")
-    if base_url:
-        return base_url
-    for host in ALLOWED_HOSTS:
-        if host and host != "*" and not host.startswith(".") and host != "localhost":
-            if not host.replace(".", "").isdigit():
-                return f"https://{host}"
-    return LOCAL_BASE_URL
+    return env("SERVICEMAP_BASE_URL").strip().rstrip("/") or LOCAL_BASE_URL
 
 
 SERVICEMAP_BASE_URL = _get_base_url()
