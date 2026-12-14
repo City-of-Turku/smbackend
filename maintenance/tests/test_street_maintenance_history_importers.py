@@ -1,7 +1,9 @@
-from datetime import datetime
+from datetime import datetime, timezone as dt_timezone
 from unittest.mock import patch
+from zoneinfo import ZoneInfo
 
 import pytest
+from django.contrib.gis.geos import Point
 
 from maintenance.management.commands.constants import DESTIA, INFRAROAD
 from maintenance.models import MaintenanceUnit, MaintenanceWork
@@ -276,3 +278,19 @@ def test_destia(
     assert num_del_works == 2
     assert work_id == MaintenanceWork.objects.first().id
     assert MaintenanceWork.objects.count() == 1
+
+
+def test_work_key_matches_ambiguous_dst_timestamp():
+    """
+    A work timestamped in the DST fall-back hour must match the same instant
+    read back from the DB in UTC, or it would be recreated on every import.
+    """
+    from maintenance.management.commands.utils import _work_key
+
+    point = Point(22.26, 60.45, srid=4326)
+    # 03:30 on 2025-10-26 is ambiguous in Helsinki; fold=0 is EEST (UTC+3).
+    local = datetime(2025, 10, 26, 3, 30, tzinfo=ZoneInfo("Europe/Helsinki"))
+    from_db = datetime(2025, 10, 26, 0, 30, tzinfo=dt_timezone.utc)
+    assert _work_key(1, local, point, ["auraus"], ["au"]) == _work_key(
+        1, from_db, point, ["auraus"], ["au"]
+    )
