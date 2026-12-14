@@ -2,7 +2,7 @@ import json
 import logging
 import re
 import zoneinfo
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 import numpy as np
@@ -13,6 +13,7 @@ from django.conf import settings
 from django.contrib.gis.gdal import DataSource
 from django.contrib.gis.geos import LineString, Point
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from munigeo.models import AdministrativeDivision, AdministrativeDivisionGeometry
 from munigeo.utils import get_default_srid
 
@@ -51,9 +52,17 @@ SPORTS_FACILITY_UNIT_ID_OFFSET = 100000
 # In seconds
 MAX_WORK_LENGTH = 60
 VALID_LINESTRING_MAX_POINT_DISTANCE = 0.01
+BULK_CREATE_BATCH_SIZE = 1000
+WORKS_ITERATOR_CHUNK_SIZE = 2000
 
 
 def get_turku_boundary():
+    """
+    Returns the Turku boundary as a GEOS PreparedGeometry, or None if the
+    boundary is not found. Prepared geometries build a spatial index over the
+    polygon once, making repeated covers() checks much faster than against the
+    plain (large, multi-part) boundary polygon.
+    """
     try:
         division_turku = AdministrativeDivision.objects.get(name="Turku")
         adm_geom = AdministrativeDivisionGeometry.objects.get(division=division_turku)
@@ -64,7 +73,7 @@ def get_turku_boundary():
         return None
     turku_boundary = adm_geom.boundary
     turku_boundary.transform(DEFAULT_SRID)
-    return turku_boundary
+    return turku_boundary.prepared
 
 
 def map_conditioned_to_condition(conditioned):
@@ -363,6 +372,9 @@ def get_linestring_in_boundary(linestring, boundary):
     Returns a linestring from the input linestring where all the coordinates
     are inside the boundary. If linestring creation is not possible return False.
     """
+    # Fast path: the whole linestring is inside the boundary (the common case).
+    if boundary.covers(linestring):
+        return linestring
     coords = [
         coord
         for coord in linestring.coords
@@ -376,34 +388,111 @@ def get_linestring_in_boundary(linestring, boundary):
 
 
 def handle_unit(filter, objs_to_delete):
-    num_created = 0
-    queryset = MaintenanceUnit.objects.filter(**filter)
-    queryset_count = queryset.count()
-    if queryset_count == 0:
+    """
+    objs_to_delete is a set of ids; the id of a matching existing unit is
+    removed from it so that it is kept.
+    """
+    existing = MaintenanceUnit.objects.filter(**filter).first()
+    if existing is None:
         MaintenanceUnit.objects.create(**filter)
-        num_created += 1
-    else:
-        # Keep the first element and if duplicates leave them for deletion.
-        id = queryset.first().id
-        if id in objs_to_delete:
-            objs_to_delete.remove(id)
-    return num_created
+        return 1
+    # Keep the first element and if duplicates leave them for deletion.
+    objs_to_delete.discard(existing.id)
+    return 0
 
 
-def handle_work(filter, objs_to_delete):
-    num_created = 0
-    queryset = MaintenanceWork.objects.filter(**filter)
-    queryset_count = queryset.count()
+def _to_aware_datetime(value):
+    """
+    Normalize a timestamp (datetime or ISO 8601 string from an API) to an aware
+    datetime, interpreting naive values in the default timezone like Django does.
+    """
+    if isinstance(value, str):
+        parsed = parse_datetime(value)
+        if parsed is None:
+            raise ValueError(f"Invalid timestamp: {value}")
+        value = parsed
+    if timezone.is_naive(value):
+        value = timezone.make_aware(value)
+    return value
 
-    if queryset_count == 0:
-        MaintenanceWork.objects.create(**filter)
-        num_created += 1
-    else:
-        # Keep the first element and if duplicates leave them for deletion.
-        id = queryset.first().id
-        if id in objs_to_delete:
-            objs_to_delete.remove(queryset.first().id)
-    return num_created
+
+def _work_key(maintenance_unit_id, timestamp, geometry, events, original_event_names):
+    # Normalize to UTC: comparing aware datetimes across timezones is unreliable
+    # for ambiguous local times (PEP 495, e.g. the DST fall-back hour), where
+    # a Europe/Helsinki value never equals the same instant read from the DB.
+    return (
+        maintenance_unit_id,
+        timestamp.astimezone(dt_timezone.utc),
+        bytes(geometry.wkb) if geometry is not None else None,
+        tuple(events),
+        tuple(original_event_names),
+    )
+
+
+class MaintenanceWorkSync:
+    """
+    Syncs a provider's MaintenanceWorks with imported data using one query to
+    load the existing works, and bulk operations to write the changes.
+
+    Existing works that match an imported work are kept, new ones are created
+    and existing works not present in the import are deleted. If the database
+    contains duplicates of a work, the first one is kept and the rest deleted.
+    """
+
+    def __init__(self, provider):
+        self._to_delete = set()
+        # Work key -> id of the existing work to keep, or None for a work that
+        # is queued for creation (so duplicates within the import are skipped).
+        self._existing = {}
+        self._to_create = []
+        rows = (
+            MaintenanceWork.objects.filter(maintenance_unit__provider=provider)
+            # Rows go into a dict, so skip the default -timestamp ordering.
+            .order_by()
+            .values_list(
+                "id",
+                "maintenance_unit_id",
+                "timestamp",
+                "geometry",
+                "events",
+                "original_event_names",
+            )
+            .iterator(chunk_size=WORKS_ITERATOR_CHUNK_SIZE)
+        )
+        for id, unit_id, timestamp, geometry, events, original_event_names in rows:
+            self._to_delete.add(id)
+            key = _work_key(unit_id, timestamp, geometry, events, original_event_names)
+            self._existing.setdefault(key, id)
+
+    def add(self, maintenance_unit, timestamp, geometry, events, original_event_names):
+        timestamp = _to_aware_datetime(timestamp)
+        key = _work_key(
+            maintenance_unit.id, timestamp, geometry, events, original_event_names
+        )
+        if key in self._existing:
+            # Keep the matching existing work (discarding None is a no-op).
+            self._to_delete.discard(self._existing[key])
+        else:
+            self._existing[key] = None
+            self._to_create.append(
+                MaintenanceWork(
+                    maintenance_unit=maintenance_unit,
+                    timestamp=timestamp,
+                    geometry=geometry,
+                    events=events,
+                    original_event_names=original_event_names,
+                )
+            )
+
+    def save(self):
+        """
+        Writes the changes, returns (number of created, number of deleted) works.
+        """
+        MaintenanceWork.objects.filter(id__in=self._to_delete).delete()
+        MaintenanceWork.objects.bulk_create(
+            self._to_create, batch_size=BULK_CREATE_BATCH_SIZE
+        )
+        return len(self._to_create), len(self._to_delete)
 
 
 @db.transaction.atomic
@@ -412,17 +501,15 @@ def create_yit_maintenance_works(access_token, history_size):
     list_of_events = get_yit_event_types(access_token)
     event_name_mappings = create_dict_from_yit_events(list_of_events)
     routes = get_yit_routes(access_token, contract, history_size)
-    objs_to_delete = list(
-        MaintenanceWork.objects.filter(maintenance_unit__provider=YIT).values_list(
-            "id", flat=True
-        )
-    )
+    works = MaintenanceWorkSync(YIT)
+    units_by_unit_id = {
+        unit.unit_id: unit for unit in MaintenanceUnit.objects.filter(provider=YIT)
+    }
     turku_boundary = get_turku_boundary()
     if turku_boundary is None:
         logger.warning(
             "Turku administrative boundary not found; YIT works are not clipped to city boundary."
         )
-    num_created = 0
     for route in routes:
         if len(route["geography"]["features"]) > 1:
             logger.warning(
@@ -465,36 +552,23 @@ def create_yit_maintenance_works(access_token, history_size):
             logger.warning(
                 f"Route contains multiple features. {route['geography']['features']}"
             )
-        unit_id = route["vehicleType"]
-        try:
-            unit = MaintenanceUnit.objects.get(unit_id=unit_id)
-        except MaintenanceUnit.DoesNotExist:
+        # unit_id is a CharField, so compare as strings like the DB lookup did.
+        unit_id = str(route["vehicleType"])
+        unit = units_by_unit_id.get(unit_id)
+        if unit is None:
             logger.warning(f"Maintenance unit: {unit_id}, not found.")
             continue
-        filter = {
-            "timestamp": route["startTime"],
-            "maintenance_unit": unit,
-            "geometry": geometry,
-            "events": events,
-            "original_event_names": original_event_names,
-        }
-        num_created += handle_work(filter, objs_to_delete)
+        works.add(unit, route["startTime"], geometry, events, original_event_names)
 
-    MaintenanceWork.objects.filter(id__in=objs_to_delete).delete()
-    return num_created, len(objs_to_delete)
+    return works.save()
 
 
 @db.transaction.atomic
 def create_kuntec_maintenance_works(history_size):
-    num_created = 0
     now = datetime.now()
     start = (now - timedelta(days=history_size)).strftime(TIMESTAMP_FORMATS[KUNTEC])
     end = now.strftime(TIMESTAMP_FORMATS[KUNTEC])
-    objs_to_delete = list(
-        MaintenanceWork.objects.filter(maintenance_unit__provider=KUNTEC).values_list(
-            "id", flat=True
-        )
-    )
+    works = MaintenanceWorkSync(KUNTEC)
     turku_boundary = get_turku_boundary()
     if turku_boundary is None:
         logger.warning(
@@ -539,34 +613,26 @@ def create_kuntec_maintenance_works(history_size):
                             )
                             if not geometry:
                                 continue
-                        timestamp = route["start"]["time"]
-                        filter = {
-                            "timestamp": timestamp,
-                            "maintenance_unit": unit,
-                            "geometry": geometry,
-                            "events": events,
-                            "original_event_names": original_event_names,
-                        }
-                        num_created += handle_work(filter, objs_to_delete)
+                        works.add(
+                            unit,
+                            route["start"]["time"],
+                            geometry,
+                            events,
+                            original_event_names,
+                        )
 
-    MaintenanceWork.objects.filter(id__in=objs_to_delete).delete()
-    return num_created, len(objs_to_delete)
+    return works.save()
 
 
 @db.transaction.atomic
 def create_maintenance_works(provider, history_size, fetch_size):
     turku_boundary = get_turku_boundary()
-    num_created = 0
 
     import_from_date_time = datetime.now() - timedelta(days=history_size)
     import_from_date_time = import_from_date_time.replace(
         tzinfo=zoneinfo.ZoneInfo("Europe/Helsinki")
     )
-    objs_to_delete = list(
-        MaintenanceWork.objects.filter(maintenance_unit__provider=provider).values_list(
-            "id", flat=True
-        )
-    )
+    works = MaintenanceWorkSync(provider)
     for unit in MaintenanceUnit.objects.filter(provider=provider):
         json_data = get_json_data(
             URLS[provider][WORKS].format(
@@ -614,23 +680,15 @@ def create_maintenance_works(provider, history_size, fetch_size):
             # If no events found discard the work
             if len(events) == 0:
                 continue
-            filter = {
-                "timestamp": timestamp,
-                "maintenance_unit": unit,
-                "geometry": point,
-                "events": events,
-                "original_event_names": original_event_names,
-            }
-            num_created += handle_work(filter, objs_to_delete)
+            works.add(unit, timestamp, point, events, original_event_names)
 
-    MaintenanceWork.objects.filter(id__in=objs_to_delete).delete()
-    return num_created, len(objs_to_delete)
+    return works.save()
 
 
 @db.transaction.atomic
 def create_maintenance_units(provider):
     num_created = 0
-    objs_to_delete = list(
+    objs_to_delete = set(
         MaintenanceUnit.objects.filter(provider=provider).values_list("id", flat=True)
     )
     # Infraroad is not dependant on individual units, so use one unit for everything
@@ -698,7 +756,7 @@ def create_kuntec_maintenance_units():
     json_data = get_json_data(URLS[KUNTEC][UNITS])
     no_io_din = 0
     num_created = 0
-    objs_to_delete = list(
+    objs_to_delete = set(
         MaintenanceUnit.objects.filter(provider=KUNTEC).values_list("id", flat=True)
     )
     for unit in json_data["data"]["units"]:
@@ -742,7 +800,7 @@ def get_yit_vehicles(access_token):
 def create_yit_maintenance_units(access_token):
     vehicles = get_yit_vehicles(access_token)
     num_created = 0
-    objs_to_delete = list(
+    objs_to_delete = set(
         MaintenanceUnit.objects.filter(provider=YIT).values_list("id", flat=True)
     )
     for unit in vehicles:
