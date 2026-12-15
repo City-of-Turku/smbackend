@@ -113,6 +113,16 @@ def import_school_and_kindergarten_accessibility_areas(
 
 
 @shared_task_email
+def import_bus_stop_accessibility_areas(
+    name="import_bus_stop_accessibility_areas",
+):
+    management.call_command(
+        "import_wfs",
+        ["BusStopAccessibilityAreaWalking", "BusStopAccessibilityAreaCycling"],
+    )
+
+
+@shared_task_email
 def delete_mobility_data(args=None, name="delete_mobility_data"):
     management.call_command("delete_mobility_data", args)
 

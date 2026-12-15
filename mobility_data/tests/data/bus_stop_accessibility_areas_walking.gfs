@@ -1,0 +1,35 @@
+<GMLFeatureClassList>
+  <GMLFeatureClass>
+    <Name>Bussipysakkien_saavutettavuus_kavely</Name>
+    <ElementPath>Bussipysakkien_saavutettavuus_kavely</ElementPath>
+    <GeometryName>Geometry</GeometryName>
+    <GeometryElementPath>Geometry</GeometryElementPath>
+    <!--POLYGON-->
+    <GeometryType>3</GeometryType>
+    <SRSName>EPSG:3877</SRSName>
+    <DatasetSpecificInfo>
+      <FeatureCount>6</FeatureCount>
+      <ExtentXMin>23458766.05500</ExtentXMin>
+      <ExtentXMax>23462322.31200</ExtentXMax>
+      <ExtentYMin>6703617.34400</ExtentYMin>
+      <ExtentYMax>6706522.66100</ExtentYMax>
+    </DatasetSpecificInfo>
+    <PropertyDefn>
+      <Name>Kulkumuoto</Name>
+      <ElementPath>Kulkumuoto</ElementPath>
+      <Type>String</Type>
+      <Width>16</Width>
+    </PropertyDefn>
+    <PropertyDefn>
+      <Name>Kohde</Name>
+      <ElementPath>Kohde</ElementPath>
+      <Type>String</Type>
+      <Width>15</Width>
+    </PropertyDefn>
+    <PropertyDefn>
+      <Name>Minuutit</Name>
+      <ElementPath>Minuutit</ElementPath>
+      <Type>Integer</Type>
+    </PropertyDefn>
+  </GMLFeatureClass>
+</GMLFeatureClassList>
