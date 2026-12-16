@@ -180,6 +180,7 @@ param apiAppSettingsProd object = {
   ALLOWED_HOSTS: '${apiInternalUrl},169.254.129.6,127.0.0.1,localhost,palvelukartta-api.turku.fi,palvelukartta.turku.fi'
   APPLY_MIGRATIONS: 'true'
   CSRF_TRUSTED_ORIGINS: apiUrl
+  SERVICEMAP_BASE_URL: apiUrl
   BICYCLE_NETWORK_LOG_LEVEL: 'INFO'
   COOKIE_PREFIX: 'smdev' // TODO
   DEBUG: 'False'
@@ -257,6 +258,7 @@ param apiAppSettingsTest object = {
   ALLOWED_HOSTS: '${apiInternalUrl},127.0.0.1,localhost,testipalvelukartta-api.turku.fi,testipalvelukartta.turku.fi'
   APPLY_MIGRATIONS: 'true'
   CSRF_TRUSTED_ORIGINS: apiUrl
+  SERVICEMAP_BASE_URL: apiUrl
   BICYCLE_NETWORK_LOG_LEVEL: 'INFO'
   COOKIE_PREFIX: 'smdev' // TODO
   DEBUG: 'False'

@@ -33,6 +33,7 @@ env = environ.Env(
     SECRET_KEY=(str, "temp_key"),
     SECURE_PROXY_SSL_HEADER=(tuple, None),
     ALLOWED_HOSTS=(list, []),
+    SERVICEMAP_BASE_URL=(str, ""),
     CSRF_TRUSTED_ORIGINS=(list, []),
     USE_X_FORWARDED_HOST=(bool, False),
     SENTRY_DSN=(str, ""),
@@ -122,6 +123,21 @@ SECRET_KEY = env("SECRET_KEY")
 TEMPLATE_DEBUG = False
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
+
+
+LOCAL_BASE_URL = "https://localpalvelukartta-api.turku.fi"
+
+
+def _get_base_url():
+    """
+    Public base URL of this environment, e.g. https://api.turku.fi. Used to
+    identify us to external APIs. Taken only from SERVICEMAP_BASE_URL; the local
+    development URL is used if it is not set.
+    """
+    return env("SERVICEMAP_BASE_URL").strip().rstrip("/") or LOCAL_BASE_URL
+
+
+SERVICEMAP_BASE_URL = _get_base_url()
 DJANGO_LOG_LEVEL = env("DJANGO_LOG_LEVEL")
 TURKU_SERVICES_IMPORT_LOG_LEVEL = env("TURKU_SERVICES_IMPORT_LOG_LEVEL")
 SEARCH_LOG_LEVEL = env("SEARCH_LOG_LEVEL")

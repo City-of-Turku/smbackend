@@ -17,10 +17,12 @@ class UnitMaintenance(models.Model):
 
     UNDEFINED = "UNDEFINED"
     USABLE = "USABLE"
+    FAIRLY_USABLE = "FAIRLY_USABLE"
     UNUSABLE = "UNUSABLE"
     CONDITION_CHOICES = [
         (UNDEFINED, "undefined"),
         (USABLE, "usable"),
+        (FAIRLY_USABLE, "fairly_usable"),
         (UNUSABLE, "unusable"),
     ]
     SKI_TRAIL = "SKI_TRAIL"
@@ -42,6 +44,12 @@ class UnitMaintenance(models.Model):
 
     class Meta:
         ordering = ["-maintained_at"]
+        permissions = [
+            (
+                "push_maintenance_data",
+                "Can trigger sports facility maintenance data imports",
+            )
+        ]
 
 
 class UnitMaintenanceGeometry(models.Model):

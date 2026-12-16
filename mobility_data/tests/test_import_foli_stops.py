@@ -14,7 +14,8 @@ from .utils import get_test_fixture_json_data
 
 
 @pytest.mark.django_db
-@patch("mobility_data.importers.utils.fetch_json")
+# Patched where it is used, the module may already be imported by other importers.
+@patch("mobility_data.importers.foli_stops.fetch_json")
 def test_import_foli_stops(fetch_json_mock):
     from mobility_data.importers.foli_stops import CONTENT_TYPE_NAME, get_foli_stops
 

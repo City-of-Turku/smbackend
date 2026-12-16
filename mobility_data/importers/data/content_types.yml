@@ -431,6 +431,18 @@ content_types:
       sv: Tillgänglighetsområde för skola och daghem
       en: School and kindergarten accessibility area
 
+  - content_type_name: BusStopAccessibilityAreaWalking
+    name:
+      fi: Bussipysäkin saavutettavuusalue (kävely)
+      sv: Tillgänglighetsområde för busshållplats (promenad)
+      en: Bus stop accessibility area (walking)
+
+  - content_type_name: BusStopAccessibilityAreaCycling
+    name:
+      fi: Bussipysäkin saavutettavuusalue (pyöräily)
+      sv: Tillgänglighetsområde för busshållplats (cykling)
+      en: Bus stop accessibility area (cycling)
+
   - content_type_name: StreetAreaInformation
     name:
       fi: KatuAlueTieto

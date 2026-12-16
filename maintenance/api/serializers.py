@@ -15,6 +15,12 @@ from maintenance.models import (
 )
 
 
+class TriggerImportSerializer(serializers.Serializer):
+    target = serializers.ChoiceField(
+        choices=[UnitMaintenance.SKI_TRAIL, UnitMaintenance.ICE_TRACK]
+    )
+
+
 class UnitMaintenanceGeometrySerializer(serializers.ModelSerializer):
 
     class Meta:

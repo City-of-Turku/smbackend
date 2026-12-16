@@ -3,6 +3,7 @@ import logging
 import re
 import zoneinfo
 from datetime import datetime, timedelta, timezone as dt_timezone
+from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 import numpy as np
 import polyline
@@ -75,19 +76,135 @@ def get_turku_boundary():
     return turku_boundary.prepared
 
 
-def get_json_data(url):
-    if url.startswith(URLS[INFRAROAD][WORKS].split("=")[0] + "="):
-        response = requests.get(
-            url, headers=URLS[INFRAROAD][TOKEN], timeout=REQUEST_TIMEOUT
+def map_conditioned_to_condition(conditioned):
+    """
+    Map the 'conditioned' feed value to a UnitMaintenance condition.
+    0/False = UNUSABLE, 1/True = USABLE, 2 = FAIRLY_USABLE, anything else
+    (including null) = UNDEFINED.
+    """
+    if isinstance(conditioned, float) and conditioned.is_integer():
+        conditioned = int(conditioned)
+    if not isinstance(conditioned, int):
+        return UnitMaintenance.UNDEFINED
+    return {
+        0: UnitMaintenance.UNUSABLE,
+        1: UnitMaintenance.USABLE,
+        2: UnitMaintenance.FAIRLY_USABLE,
+    }.get(conditioned, UnitMaintenance.UNDEFINED)
+
+
+def is_paikannuspalvelu_url(url):
+    host = urlparse(url).hostname or ""
+    return host == "paikannuspalvelu.fi" or host.endswith(".paikannuspalvelu.fi")
+
+
+def get_paikannuspalvelu_headers():
+    """
+    Paikannuspalvelu requires the client to identify itself with a User-Agent
+    "<app> (<contact>)" and a Referer. Both are derived from SERVICEMAP_BASE_URL.
+    """
+    base_url = settings.SERVICEMAP_BASE_URL
+    if not base_url:
+        return {"User-Agent": "Palvelukartta"}
+    return {"User-Agent": f"Palvelukartta ({base_url})", "Referer": f"{base_url}/"}
+
+
+SECRET_QUERY_PARAM_PARTS = ("key", "token", "secret", "password", "authorization")
+SECRET_HEADER_NAMES = ("authorization", "cookie", "set-cookie", "proxy-authorization")
+LOGGED_BODY_MAX_LENGTH = 2000
+
+
+def _is_secret_name(name, header=False):
+    name = name.lower()
+    if header:
+        return name in SECRET_HEADER_NAMES or any(
+            part in name for part in ("token", "secret", "api-key", "apikey")
         )
-    else:
-        response = requests.get(url, timeout=REQUEST_TIMEOUT)
+    return any(part in name for part in SECRET_QUERY_PARAM_PARTS)
+
+
+def mask_url_secrets(url):
+    """Mask secret query parameters (e.g. data_key) of the url for logging."""
+    parts = urlsplit(url)
+    query = [
+        (k, "***" if _is_secret_name(k) else v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+    ]
+    return urlunsplit(parts._replace(query=urlencode(query, safe="*")))
+
+
+def mask_headers(headers):
+    return {
+        k: "***" if _is_secret_name(k, header=True) else v
+        for k, v in dict(headers or {}).items()
+    }
+
+
+def log_http_exchange(response):
+    """
+    Log the request that was sent and the response received. Non-2xx responses are
+    logged as warnings and include a truncated body.
+    """
+    request = response.request
+    ok = response.ok
+    message = (
+        f"HTTP request: {request.method} {mask_url_secrets(request.url)} "
+        f"request_headers={mask_headers(request.headers)} | "
+        f"HTTP response: status={response.status_code} reason={response.reason!r} "
+        f"elapsed={response.elapsed.total_seconds():.2f}s "
+        f"final_url={mask_url_secrets(response.url)} "
+        f"redirects={[r.status_code for r in response.history]} "
+        f"response_headers={mask_headers(response.headers)}"
+    )
+    if not ok:
+        message += f" body={response.text[:LOGGED_BODY_MAX_LENGTH]!r}"
+    logger.log(logging.DEBUG if ok else logging.WARNING, message)
+
+
+def get_json_data(url, raise_on_error=False):
+    """
+    Fetch JSON from the url. By default failures are logged and an empty dict is
+    returned. With raise_on_error=True a network error, a non-2xx response or
+    an invalid JSON body raises, so that e.g. a Celery task fails visibly.
+    """
+    headers = {}
+    if url.startswith(URLS[INFRAROAD][WORKS].split("=")[0] + "="):
+        headers.update(URLS[INFRAROAD][TOKEN])
+    if is_paikannuspalvelu_url(url):
+        headers.update(get_paikannuspalvelu_headers())
+    log_http = is_paikannuspalvelu_url(url)
+    try:
+        response = requests.get(url, headers=headers or None, timeout=REQUEST_TIMEOUT)
+    except requests.RequestException as exp:
+        if log_http:
+            logger.error(
+                f"HTTP request failed: GET {mask_url_secrets(url)} "
+                f"request_headers={mask_headers(headers)} error={exp!r}"
+            )
+        raise
+    if log_http:
+        log_http_exchange(response)
+    if raise_on_error:
+        response.raise_for_status()
+        return response.json()
     if response.status_code != 200:
         logger.warning(
             f"Fetching Maintenance Unit {url} status code: {response.status_code} response: {response.content}"
         )
         return {}
     return response.json()
+
+
+def get_features_or_raise(json_data):
+    """
+    Return the features list of a GeoJSON response. A response that is not an
+    object with a list 'features' is treated as an error; an empty list is valid.
+    """
+    if not isinstance(json_data, dict) or not isinstance(
+        json_data.get("features"), list
+    ):
+        raise ValueError("Maintenance history response has no 'features' list")
+    return json_data["features"]
 
 
 def check_linestring_validity(
@@ -757,7 +874,15 @@ def is_nested_coordinates(coordinates):
 
 
 def get_data_layer(url):
-    ds = DataSource(url)
+    if is_paikannuspalvelu_url(url):
+        # GDAL cannot send the required identifying headers, so fetch the data here
+        response = requests.get(
+            url, headers=get_paikannuspalvelu_headers(), timeout=REQUEST_TIMEOUT
+        )
+        response.raise_for_status()
+        ds = DataSource(response.text)
+    else:
+        ds = DataSource(url)
     assert len(ds) == 1
     return ds[0]
 
@@ -801,6 +926,44 @@ def _nonempty_str(value):
 
 
 _NULL_WORD_IN_CONDITION_NOTE = re.compile(r"\bnull\b", re.IGNORECASE)
+# The API appends an "<attention>N</attention>" marker to the user-entered note.
+_ATTENTION_TAG_IN_CONDITION_NOTE = re.compile(
+    r"<attention>.*?</attention>", re.IGNORECASE | re.DOTALL
+)
+
+
+_ATTENTION_CODE_IN_CONDITION_NOTE = re.compile(
+    r"<attention>\s*(.*?)\s*</attention>", re.IGNORECASE | re.DOTALL
+)
+# Highest valid attention code per target. 0 = no attention.
+# Ski: 1 = little snow, 2 = icy, 3 = sand on the trail.
+# Ice: 1 = sand on the ice, 2 = water on the ice.
+SKI_TRAIL_MAX_ATTENTION_CODE = 3
+ICE_TRACK_MAX_ATTENTION_CODE = 2
+
+
+def parse_condition_attention(value, max_code):
+    """
+    Extract the numeric code of the "<attention>N</attention>" marker the API appends
+    to condition_note. Returns 0 when there is no marker or the code is empty/null.
+    Unknown or out-of-range codes are logged and treated as 0.
+    """
+    if value is None:
+        return 0
+    match = _ATTENTION_CODE_IN_CONDITION_NOTE.search(str(value))
+    if not match:
+        return 0
+    raw = match.group(1)
+    if raw == "" or raw.lower() == "null":
+        return 0
+    try:
+        code = int(raw)
+    except ValueError:
+        code = None
+    if code is None or not 0 <= code <= max_code:
+        logger.warning(f"Ignoring unknown condition attention code {raw!r}")
+        return 0
+    return code
 
 
 def sanitize_maintenance_condition_note(value):
@@ -811,7 +974,7 @@ def sanitize_maintenance_condition_note(value):
     """
     if value is None:
         return None
-    s = str(value).strip()
+    s = _ATTENTION_TAG_IN_CONDITION_NOTE.sub("", str(value)).strip()
     if not s:
         return None
     if s.lower() == "null":
@@ -895,13 +1058,24 @@ def _ski_json_str(value):
     return "" if value is None else str(value)
 
 
+def _add_condition_attention(payload, cur):
+    attention = cur.get("condition_attention")
+    if isinstance(attention, int) and not isinstance(attention, bool) and attention > 0:
+        payload["condition_attention"] = attention
+
+
 def merge_ski_trail_unit_description(
-    existing_text, length=None, lights=None, condition_note=None
+    existing_text,
+    length=None,
+    lights=None,
+    condition_note=None,
+    condition_attention=None,
 ) -> str:
     """
     Returns stringified JSON for services_unit.description:
-    {"length":"","lights":"","condition_note":<str or JSON null>}
-    None for length/lights/condition_note means leave the previous value when
+    {"length":"","lights":"","condition_note":<str or JSON null>[,"condition_attention":N]}
+    condition_attention is an int code (see parse_condition_attention), omitted when 0.
+    None for length/lights/condition_note/condition_attention means leave the previous value when
     merging from API; condition_note is normalized (faulty \"null\" values -> JSON null).
     """
     cur = None
@@ -920,26 +1094,29 @@ def merge_ski_trail_unit_description(
         cur["lights"] = _ski_json_str(lights)
     if condition_note is not None:
         cur["condition_note"] = condition_note
+    if condition_attention is not None:
+        cur["condition_attention"] = condition_attention
     cn_out = (
         sanitize_maintenance_condition_note(condition_note)
         if condition_note is not None
         else sanitize_maintenance_condition_note(cur.get("condition_note"))
     )
-    return _services_unit_description_json_string(
-        {
-            "length": _ski_json_str(cur.get("length", "")),
-            "lights": _ski_json_str(cur.get("lights", "")),
-            "condition_note": cn_out,
-        }
-    )
+    payload = {
+        "length": _ski_json_str(cur.get("length", "")),
+        "lights": _ski_json_str(cur.get("lights", "")),
+        "condition_note": cn_out,
+    }
+    _add_condition_attention(payload, cur)
+    return _services_unit_description_json_string(payload)
 
 
 def merge_ice_track_unit_description(
-    existing_text, condition_note=None, description=None
+    existing_text, condition_note=None, description=None, condition_attention=None
 ) -> str:
     """
     Returns stringified JSON for services_unit.description:
-    {"condition_note":<str or JSON null>,"description":"<html from API>"}
+    {"condition_note":<str or JSON null>,"description":"<html from API>"
+     [,"condition_attention":N]} (int code, omitted when 0)
     None means leave previous value when existing JSON is ice-shaped.
     Non-JSON existing text is treated as legacy HTML and wrapped in description.
     condition_note is normalized like merge_ski_trail_unit_description.
@@ -961,21 +1138,21 @@ def merge_ice_track_unit_description(
         cur["condition_note"] = condition_note
     if description is not None:
         cur["description"] = str(description)
+    if condition_attention is not None:
+        cur["condition_attention"] = condition_attention
     cn_out = (
         sanitize_maintenance_condition_note(condition_note)
         if condition_note is not None
         else sanitize_maintenance_condition_note(cur.get("condition_note"))
     )
-    return _services_unit_description_json_string(
-        {
-            "condition_note": cn_out,
-            "description": (
-                ""
-                if cur.get("description") is None
-                else str(cur.get("description", ""))
-            ),
-        }
-    )
+    payload = {
+        "condition_note": cn_out,
+        "description": (
+            "" if cur.get("description") is None else str(cur.get("description", ""))
+        ),
+    }
+    _add_condition_attention(payload, cur)
+    return _services_unit_description_json_string(payload)
 
 
 def maintenance_import_property_value(properties, key):
