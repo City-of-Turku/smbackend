@@ -171,6 +171,12 @@ To import data:
 ./manage.py import_foli_stops
 ```
 
+### Föli routes
+Imports the route geometries of the Föli trunk lines (1-10A) from the Föli GTFS data. Every direction of a line is stored as a separate mobile unit, the shape used by most of the trips of the direction is used as the geometry.
+```
+./manage.py import_foli_routes
+```
+
 ### Barbecue places
 ```
 ./manage.py import_wfs BarbecuePlace
