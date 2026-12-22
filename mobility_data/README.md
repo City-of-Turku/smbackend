@@ -5,6 +5,11 @@ Add the TURKU_WFS_URL for the WFS server to the env, e.g.
 ```
 TURKU_WFS_URL=https://turku.asiointi.fi/teklaogcweb/wfs.ashx
 ```
+Payment zones are imported from the Parkkihubi Public API
+(`./manage.py import_parkkihubi_payment_zones`), not directly from WFS.
+Optionally set `PARKKIHUBI_PUBLIC_API_URL` (default
+`https://parkkiopas.turku.fi/public/v1/`). The import never removes existing
+payment zones if the API response is empty or invalid.
 
 ## importers
 It is recommended to use Celery tasks to import the mobility data,

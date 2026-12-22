@@ -58,6 +58,7 @@ env = environ.Env(
     ADDITIONAL_MIDDLEWARE=(list, None),
     CACHE_LOCATION=(str, None),
     TURKU_WFS_URL=(str, None),
+    PARKKIHUBI_PUBLIC_API_URL=(str, "https://parkkiopas.turku.fi/public/v1/"),
     GEO_SEARCH_LOCATION=(str, None),
     GEO_SEARCH_API_KEY=(str, None),
     PTV_ID_OFFSET=(int, None),
@@ -482,6 +483,7 @@ if _ai_connection_string:
 COOKIE_PREFIX = env("COOKIE_PREFIX")
 INTERNAL_IPS = env("INTERNAL_IPS")
 TURKU_WFS_URL = env("TURKU_WFS_URL")
+PARKKIHUBI_PUBLIC_API_URL = env("PARKKIHUBI_PUBLIC_API_URL")
 PTV_ID_OFFSET = env("PTV_ID_OFFSET")
 GEO_SEARCH_LOCATION = env("GEO_SEARCH_LOCATION")
 GEO_SEARCH_API_KEY = env("GEO_SEARCH_API_KEY")
