@@ -59,6 +59,12 @@ content_types:
       sv: Föli busshållplats      
       en: Föli bus stop
 
+  - content_type_name: FoliRoute
+    name:
+      fi: Föli linja
+      sv: Föli linje
+      en: Föli line
+
   - content_type_name: GasFillingStation
     name:
       fi: Kaasutankkausasema

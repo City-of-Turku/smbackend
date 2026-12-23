@@ -76,6 +76,11 @@ def import_foli_stops(name="import_foli_stops"):
 
 
 @shared_task_email
+def import_foli_routes(name="import_foli_routes"):
+    management.call_command("import_foli_routes")
+
+
+@shared_task_email
 def import_foli_parkandride_stops(name="import_foli_parkandride_stops"):
     management.call_command("import_foli_parkandride_stops")
 

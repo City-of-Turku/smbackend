@@ -1,0 +1,754 @@
+{
+    "index": {
+        "host": "data.foli.fi",
+        "gtfspath": "/gtfs/v0",
+        "datasets": [
+            "20261216-205643"
+        ],
+        "latest": "20261216-205643",
+        "success": false,
+        "subpaths": [
+            "agency",
+            "stops",
+            "routes",
+            "trips",
+            "trip_notes",
+            "translations",
+            "stop_times",
+            "calendar",
+            "calendar_dates",
+            "shapes"
+        ]
+    },
+    "routes": [
+        {
+            "route_id": "2",
+            "agency_id": "1",
+            "route_short_name": "1A",
+            "route_long_name": "Linja-autoasema-Keskusta-Satama",
+            "route_desc": "",
+            "route_type": 3,
+            "route_url": "",
+            "route_color": "0bbbef",
+            "route_text_color": "000000"
+        },
+        {
+            "route_id": "100",
+            "agency_id": "1",
+            "route_short_name": "100",
+            "route_long_name": "Keskusta-Turkuhalli",
+            "route_desc": "",
+            "route_type": 3,
+            "route_url": "",
+            "route_color": "eaab00",
+            "route_text_color": "000000"
+        }
+    ],
+    "trips": [
+        {
+            "route_id": "2",
+            "service_id": "1002020100",
+            "trip_id": "00020001__1002020100",
+            "trip_headsign": "Satama",
+            "direction_id": 0,
+            "block_id": "1002020100",
+            "shape_id": "7",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        },
+        {
+            "route_id": "2",
+            "service_id": "1002020100",
+            "trip_id": "00020002__1002020100",
+            "trip_headsign": "Linja-autoasema",
+            "direction_id": 0,
+            "block_id": "1002020100",
+            "shape_id": "99",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        },
+        {
+            "route_id": "2",
+            "service_id": "1002020100",
+            "trip_id": "00020003__1002020100",
+            "trip_headsign": "Satama",
+            "direction_id": 0,
+            "block_id": "1002020100",
+            "shape_id": "7",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        },
+        {
+            "route_id": "2",
+            "service_id": "1002020100",
+            "trip_id": "00020004__1002020100",
+            "trip_headsign": "Keskusta",
+            "direction_id": 0,
+            "block_id": "1002020100",
+            "shape_id": "7",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        },
+        {
+            "route_id": "2",
+            "service_id": "1002020100",
+            "trip_id": "00020005__1002020100",
+            "trip_headsign": "Linja-autoasema",
+            "direction_id": 1,
+            "block_id": "1002020100",
+            "shape_id": "9",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        },
+        {
+            "route_id": "2",
+            "service_id": "1002020100",
+            "trip_id": "00020006__1002020100",
+            "trip_headsign": "Linja-autoasema",
+            "direction_id": 1,
+            "block_id": "1002020100",
+            "shape_id": "8",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        },
+        {
+            "route_id": "2",
+            "service_id": "1002020100",
+            "trip_id": "00020007__1002020100",
+            "trip_headsign": "Linja-autoasema",
+            "direction_id": 1,
+            "block_id": "1002020100",
+            "shape_id": "9",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        },
+        {
+            "route_id": "2",
+            "service_id": "1002020100",
+            "trip_id": "00020008__1002020100",
+            "trip_headsign": "Linja-autoasema",
+            "direction_id": 1,
+            "block_id": "1002020100",
+            "shape_id": "8",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        },
+        {
+            "route_id": "100",
+            "service_id": "1100020100",
+            "trip_id": "00100001__1100020100",
+            "trip_headsign": "Turkuhalli",
+            "direction_id": 0,
+            "block_id": "1100020100",
+            "shape_id": "200",
+            "wheelchair_accessible": 1,
+            "bikes_allowed": 0
+        }
+    ],
+    "shapes": {
+        "7": [
+            {
+                "lat": 60.45673,
+                "lon": 22.26608,
+                "traveled": 0
+            },
+            {
+                "lat": 60.45679,
+                "lon": 22.26629,
+                "traveled": 13
+            },
+            {
+                "lat": 60.45685,
+                "lon": 22.2665,
+                "traveled": 27
+            },
+            {
+                "lat": 60.45695,
+                "lon": 22.26679,
+                "traveled": 46
+            },
+            {
+                "lat": 60.45697,
+                "lon": 22.26715,
+                "traveled": 66
+            },
+            {
+                "lat": 60.457,
+                "lon": 22.26731,
+                "traveled": 75
+            },
+            {
+                "lat": 60.45702,
+                "lon": 22.2674,
+                "traveled": 81
+            },
+            {
+                "lat": 60.45706,
+                "lon": 22.26752,
+                "traveled": 89
+            },
+            {
+                "lat": 60.45708,
+                "lon": 22.26749,
+                "traveled": 92
+            },
+            {
+                "lat": 60.45713,
+                "lon": 22.26738,
+                "traveled": 100
+            },
+            {
+                "lat": 60.45713,
+                "lon": 22.26738,
+                "traveled": 100
+            },
+            {
+                "lat": 60.45714,
+                "lon": 22.2674,
+                "traveled": 102
+            },
+            {
+                "lat": 60.45715,
+                "lon": 22.26742,
+                "traveled": 104
+            },
+            {
+                "lat": 60.45717,
+                "lon": 22.26744,
+                "traveled": 106
+            },
+            {
+                "lat": 60.45718,
+                "lon": 22.26745,
+                "traveled": 107
+            },
+            {
+                "lat": 60.45724,
+                "lon": 22.26761,
+                "traveled": 118
+            },
+            {
+                "lat": 60.45729,
+                "lon": 22.26776,
+                "traveled": 128
+            },
+            {
+                "lat": 60.45741,
+                "lon": 22.2681,
+                "traveled": 151
+            },
+            {
+                "lat": 60.45744,
+                "lon": 22.26818,
+                "traveled": 156
+            },
+            {
+                "lat": 60.45746,
+                "lon": 22.26825,
+                "traveled": 161
+            },
+            {
+                "lat": 60.45748,
+                "lon": 22.26835,
+                "traveled": 166
+            },
+            {
+                "lat": 60.45748,
+                "lon": 22.2684,
+                "traveled": 169
+            },
+            {
+                "lat": 60.45748,
+                "lon": 22.26845,
+                "traveled": 172
+            },
+            {
+                "lat": 60.45748,
+                "lon": 22.26847,
+                "traveled": 173
+            },
+            {
+                "lat": 60.45746,
+                "lon": 22.26855,
+                "traveled": 178
+            },
+            {
+                "lat": 60.45745,
+                "lon": 22.26862,
+                "traveled": 182
+            },
+            {
+                "lat": 60.45742,
+                "lon": 22.26869,
+                "traveled": 187
+            },
+            {
+                "lat": 60.45736,
+                "lon": 22.26877,
+                "traveled": 194
+            },
+            {
+                "lat": 60.45731,
+                "lon": 22.26876,
+                "traveled": 201
+            },
+            {
+                "lat": 60.45709,
+                "lon": 22.26872,
+                "traveled": 225
+            },
+            {
+                "lat": 60.45708,
+                "lon": 22.26872,
+                "traveled": 226
+            },
+            {
+                "lat": 60.45708,
+                "lon": 22.26872,
+                "traveled": 226
+            },
+            {
+                "lat": 60.45689,
+                "lon": 22.2687,
+                "traveled": 247
+            },
+            {
+                "lat": 60.45682,
+                "lon": 22.26869,
+                "traveled": 255
+            },
+            {
+                "lat": 60.45676,
+                "lon": 22.26869,
+                "traveled": 261
+            },
+            {
+                "lat": 60.45665,
+                "lon": 22.26868,
+                "traveled": 274
+            },
+            {
+                "lat": 60.45657,
+                "lon": 22.26867,
+                "traveled": 283
+            },
+            {
+                "lat": 60.45645,
+                "lon": 22.2687,
+                "traveled": 296
+            },
+            {
+                "lat": 60.4564,
+                "lon": 22.26872,
+                "traveled": 302
+            },
+            {
+                "lat": 60.45637,
+                "lon": 22.26874,
+                "traveled": 305
+            },
+            {
+                "lat": 60.45625,
+                "lon": 22.26883,
+                "traveled": 319
+            },
+            {
+                "lat": 60.45615,
+                "lon": 22.26892,
+                "traveled": 331
+            },
+            {
+                "lat": 60.45603,
+                "lon": 22.26909,
+                "traveled": 348
+            },
+            {
+                "lat": 60.45593,
+                "lon": 22.26931,
+                "traveled": 364
+            },
+            {
+                "lat": 60.45584,
+                "lon": 22.26945,
+                "traveled": 377
+            },
+            {
+                "lat": 60.45568,
+                "lon": 22.26967,
+                "traveled": 398
+            },
+            {
+                "lat": 60.45549,
+                "lon": 22.26998,
+                "traveled": 426
+            },
+            {
+                "lat": 60.45539,
+                "lon": 22.27012,
+                "traveled": 439
+            },
+            {
+                "lat": 60.45526,
+                "lon": 22.27015,
+                "traveled": 454
+            },
+            {
+                "lat": 60.45516,
+                "lon": 22.27013,
+                "traveled": 465
+            },
+            {
+                "lat": 60.45504,
+                "lon": 22.27003,
+                "traveled": 480
+            },
+            {
+                "lat": 60.45482,
+                "lon": 22.26934,
+                "traveled": 525
+            },
+            {
+                "lat": 60.45468,
+                "lon": 22.26892,
+                "traveled": 553
+            },
+            {
+                "lat": 60.45438,
+                "lon": 22.26798,
+                "traveled": 614
+            },
+            {
+                "lat": 60.45399,
+                "lon": 22.26689,
+                "traveled": 688
+            },
+            {
+                "lat": 60.45381,
+                "lon": 22.26639,
+                "traveled": 721
+            },
+            {
+                "lat": 60.45381,
+                "lon": 22.26639,
+                "traveled": 721
+            },
+            {
+                "lat": 60.4536,
+                "lon": 22.26579,
+                "traveled": 762
+            },
+            {
+                "lat": 60.453,
+                "lon": 22.26397,
+                "traveled": 882
+            },
+            {
+                "lat": 60.45294,
+                "lon": 22.2638,
+                "traveled": 893
+            }
+        ],
+        "8": [
+            {
+                "lat": 60.43497,
+                "lon": 22.21966,
+                "traveled": 0
+            },
+            {
+                "lat": 60.43497,
+                "lon": 22.21965,
+                "traveled": 1
+            },
+            {
+                "lat": 60.435,
+                "lon": 22.21956,
+                "traveled": 6
+            },
+            {
+                "lat": 60.43501,
+                "lon": 22.21951,
+                "traveled": 10
+            },
+            {
+                "lat": 60.435,
+                "lon": 22.21943,
+                "traveled": 14
+            },
+            {
+                "lat": 60.43498,
+                "lon": 22.21936,
+                "traveled": 19
+            },
+            {
+                "lat": 60.43493,
+                "lon": 22.21931,
+                "traveled": 25
+            },
+            {
+                "lat": 60.43487,
+                "lon": 22.21932,
+                "traveled": 31
+            },
+            {
+                "lat": 60.43479,
+                "lon": 22.2194,
+                "traveled": 41
+            },
+            {
+                "lat": 60.43477,
+                "lon": 22.21943,
+                "traveled": 44
+            },
+            {
+                "lat": 60.43473,
+                "lon": 22.21945,
+                "traveled": 48
+            },
+            {
+                "lat": 60.43468,
+                "lon": 22.21951,
+                "traveled": 55
+            },
+            {
+                "lat": 60.43465,
+                "lon": 22.21954,
+                "traveled": 59
+            },
+            {
+                "lat": 60.4346,
+                "lon": 22.21958,
+                "traveled": 65
+            },
+            {
+                "lat": 60.43456,
+                "lon": 22.21963,
+                "traveled": 70
+            },
+            {
+                "lat": 60.43453,
+                "lon": 22.21969,
+                "traveled": 75
+            },
+            {
+                "lat": 60.43449,
+                "lon": 22.21979,
+                "traveled": 81
+            },
+            {
+                "lat": 60.43447,
+                "lon": 22.21989,
+                "traveled": 87
+            },
+            {
+                "lat": 60.43445,
+                "lon": 22.22006,
+                "traveled": 97
+            },
+            {
+                "lat": 60.43442,
+                "lon": 22.22022,
+                "traveled": 106
+            },
+            {
+                "lat": 60.4344,
+                "lon": 22.22031,
+                "traveled": 112
+            },
+            {
+                "lat": 60.43437,
+                "lon": 22.22049,
+                "traveled": 123
+            },
+            {
+                "lat": 60.43433,
+                "lon": 22.22068,
+                "traveled": 133
+            },
+            {
+                "lat": 60.43428,
+                "lon": 22.22091,
+                "traveled": 147
+            },
+            {
+                "lat": 60.43425,
+                "lon": 22.2211,
+                "traveled": 159
+            },
+            {
+                "lat": 60.43421,
+                "lon": 22.2213,
+                "traveled": 170
+            },
+            {
+                "lat": 60.43418,
+                "lon": 22.22147,
+                "traveled": 180
+            },
+            {
+                "lat": 60.43416,
+                "lon": 22.22154,
+                "traveled": 184
+            },
+            {
+                "lat": 60.43413,
+                "lon": 22.2217,
+                "traveled": 193
+            },
+            {
+                "lat": 60.43411,
+                "lon": 22.22182,
+                "traveled": 201
+            },
+            {
+                "lat": 60.43405,
+                "lon": 22.22181,
+                "traveled": 208
+            },
+            {
+                "lat": 60.43405,
+                "lon": 22.22181,
+                "traveled": 208
+            },
+            {
+                "lat": 60.4341,
+                "lon": 22.22186,
+                "traveled": 215
+            },
+            {
+                "lat": 60.43407,
+                "lon": 22.22201,
+                "traveled": 223
+            },
+            {
+                "lat": 60.43405,
+                "lon": 22.22214,
+                "traveled": 231
+            },
+            {
+                "lat": 60.43403,
+                "lon": 22.22222,
+                "traveled": 236
+            },
+            {
+                "lat": 60.43403,
+                "lon": 22.22223,
+                "traveled": 236
+            },
+            {
+                "lat": 60.43443,
+                "lon": 22.22255,
+                "traveled": 283
+            },
+            {
+                "lat": 60.43459,
+                "lon": 22.22268,
+                "traveled": 303
+            },
+            {
+                "lat": 60.43477,
+                "lon": 22.22281,
+                "traveled": 324
+            },
+            {
+                "lat": 60.43484,
+                "lon": 22.22287,
+                "traveled": 332
+            },
+            {
+                "lat": 60.43495,
+                "lon": 22.22296,
+                "traveled": 345
+            },
+            {
+                "lat": 60.4352,
+                "lon": 22.22315,
+                "traveled": 375
+            },
+            {
+                "lat": 60.4352,
+                "lon": 22.22315,
+                "traveled": 376
+            },
+            {
+                "lat": 60.43514,
+                "lon": 22.22347,
+                "traveled": 394
+            },
+            {
+                "lat": 60.43497,
+                "lon": 22.22446,
+                "traveled": 452
+            },
+            {
+                "lat": 60.43477,
+                "lon": 22.22557,
+                "traveled": 516
+            },
+            {
+                "lat": 60.43477,
+                "lon": 22.22558,
+                "traveled": 517
+            },
+            {
+                "lat": 60.4356,
+                "lon": 22.22624,
+                "traveled": 616
+            },
+            {
+                "lat": 60.43573,
+                "lon": 22.22635,
+                "traveled": 631
+            },
+            {
+                "lat": 60.43574,
+                "lon": 22.22635,
+                "traveled": 632
+            },
+            {
+                "lat": 60.43574,
+                "lon": 22.22723,
+                "traveled": 680
+            },
+            {
+                "lat": 60.43575,
+                "lon": 22.22758,
+                "traveled": 700
+            },
+            {
+                "lat": 60.43577,
+                "lon": 22.23014,
+                "traveled": 840
+            },
+            {
+                "lat": 60.43577,
+                "lon": 22.23014,
+                "traveled": 840
+            },
+            {
+                "lat": 60.43577,
+                "lon": 22.23035,
+                "traveled": 851
+            },
+            {
+                "lat": 60.43577,
+                "lon": 22.23041,
+                "traveled": 855
+            },
+            {
+                "lat": 60.43586,
+                "lon": 22.23079,
+                "traveled": 878
+            },
+            {
+                "lat": 60.43591,
+                "lon": 22.23094,
+                "traveled": 888
+            },
+            {
+                "lat": 60.43595,
+                "lon": 22.23109,
+                "traveled": 897
+            }
+        ]
+    }
+}

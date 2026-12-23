@@ -24,6 +24,7 @@ importers = [
     "loading_and_unloading_places",
     "lounaistieto_shapefiles",
     "foli_stops",
+    "foli_routes",
     "outdoor_gym_devices",
     "foli_parkandride_stops",
     "under_and_overpasses",
