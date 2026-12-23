@@ -221,6 +221,7 @@ param apiAppSettingsProd object = {
   OPEN311_INTERNAL_API_KEY: open311InternalApiKey
   OPEN311_SERVICE_CODE: open311ServiceCode
   OPEN311_URL_BASE: 'https://opaskartta.turku.fi/efeedback/api/georeport/6aika/requests.json'
+  PARKKIHUBI_PUBLIC_API_URL: 'https://parkkiopas.turku.fi/public/v1/'
   PTV_ID_OFFSET: '10000000'
   ROUTA_API_KEY: routaApiKey
   ROUTA_API_URL: routaApiUrl
@@ -299,6 +300,7 @@ param apiAppSettingsTest object = {
   OPEN311_INTERNAL_API_KEY: open311InternalApiKey
   OPEN311_SERVICE_CODE: open311ServiceCode
   OPEN311_URL_BASE: 'https://opaskartta.turku.fi/efeedback/api/georeport/6aika/requests.json'
+  PARKKIHUBI_PUBLIC_API_URL: 'https://parkkiopas.turku.fi/public/v1/'
   PTV_ID_OFFSET: '10000000'
   ROUTA_API_KEY: routaApiKey
   ROUTA_API_URL: routaApiUrl

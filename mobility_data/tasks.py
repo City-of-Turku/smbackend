@@ -14,7 +14,7 @@ def import_culture_routes(args=None, name="import_culture_routes"):
 
 @shared_task_email
 def import_payments_zones(name="import_payment_zones"):
-    management.call_command("import_wfs", "PaymentZone")
+    management.call_command("import_parkkihubi_payment_zones")
 
 
 @shared_task_email
